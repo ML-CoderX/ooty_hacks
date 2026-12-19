@@ -48,7 +48,14 @@ def _audio_signature(path: Path) -> tuple[float, str]:
                     raise ValueError("Empty or truncated WAV")
                 return round(frames / rate, 3), hashlib.sha256(prefix).hexdigest()
         except (wave.Error, EOFError):
-            pass
+            with path.open("rb") as handle:
+                riff = handle.read(12)
+            if len(riff) < 12 or riff[:4] not in (b"RIFF", b"RIFX", b"RF64") or riff[8:] != b"WAVE":
+                raise ValueError("Invalid WAV header")
+    if path.suffix.casefold() in {".ogg", ".opus"}:
+        with path.open("rb") as handle:
+            if handle.read(4) != b"OggS":
+                raise ValueError("Invalid Ogg header")
     try:
         import soundfile as sf
     except ImportError as exc:
@@ -163,6 +170,8 @@ def clean_manifest(
         row["modality"] = row["modality"].casefold()
         row["split"] = row["split"].casefold()
         flag_value = row["quality_flags"]
+        if hasattr(flag_value, "tolist"):
+            flag_value = flag_value.tolist()
         flags = set(flag_value if isinstance(flag_value, (tuple, list)) else (text_or_none(flag_value) or "").split("|"))
         flags.discard("")
         row["label"] = _resolved_label(row["label"], synonyms or {})

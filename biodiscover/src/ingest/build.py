@@ -98,6 +98,7 @@ def build_dataset(
         holdout = {"species": names, "seed": config.seed,
                    "test_events": sorted({row["event_id"] for row in rows if row["label"] in names})}
     if using_fixture:
+        manifest["source_dataset"] = "fixture:" + manifest["source_dataset"]
         manifest["quality_flags"] = manifest["quality_flags"].map(
             lambda flags: sorted(set(flags) | {"acceptance_fixture"})
         )
@@ -105,7 +106,8 @@ def build_dataset(
     holdout["fixture"] = using_fixture
     summary = summarize_events(manifest)
     audit.update(dataset=dataset, fixture=using_fixture, fixture_injections=injected, source_rows=source_counts,
-                 missing_sources=missing, manifest_rows=len(rows), **summary)
+                 missing_sources=missing, manifest_rows=len(rows),
+                 pairing_surplus_rows=holdout.get("pairing_surplus_rows", 0), **summary)
     table = pa.Table.from_pylist([row.model_dump() for row in rows], schema=MANIFEST_ARROW_SCHEMA)
     table = table.replace_schema_metadata({
         b"stub": b"false", b"fixture": str(using_fixture).lower().encode("ascii"),

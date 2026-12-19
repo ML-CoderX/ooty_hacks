@@ -177,6 +177,14 @@ def build_demo_events(
         images = pools.pop(("image", mapping.image_label), [])
         if audio or images:
             active.add(mapping.demo_species)
+        if audio and images:
+            # Limit the larger pool so the labeled demo coverage stays close to the target.
+            sample_size = min(len(audio), len(images))
+            for row in [*audio[sample_size:], *images[sample_size:]]:
+                row["quality_flags"].append("demo_pairing_surplus")
+                row["split"] = "unlabeled"
+                singles.append(row)
+            audio, images = audio[:sample_size], images[:sample_size]
         # 70 paired and 30 singles correspond to 70 of 85 recordings in each balanced modality.
         for event in _take_pairs(audio, images, 70 / 85):
             _assign_event(event, "demo", mapping.habitat_hint, mapping)
@@ -199,6 +207,9 @@ def build_demo_events(
             row["split"] = "unlabeled"
             singles.append(row)
     for row in singles:
+        if row["label"] is not None:
+            row["quality_flags"].append(f"source_label:{row['label']}")
+            row["label"] = None
         _assign_event([row], "unlabeled")
         result.append(row)
     assign_splits(result, seed, holdouts)
@@ -208,6 +219,7 @@ def build_demo_events(
         "species": sorted(holdouts), "seed": seed,
         "test_events": sorted({row["event_id"] for row in result if row["label"] in holdouts}),
         "missing_mapped_species": sorted({item.demo_species for item in mappings} - active),
+        "pairing_surplus_rows": sum("demo_pairing_surplus" in row["quality_flags"] for row in singles),
     }
 
 
