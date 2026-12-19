@@ -21,11 +21,12 @@ class Paths(Contract):
     cache: Path
     outputs: Path
     model_directory: Path | None = None
+    manifest_file: Path | None = None
 
     @property
     def manifest(self) -> Path:
         """Return the canonical manifest path."""
-        return self.data / "manifest.parquet"
+        return self.manifest_file or self.data / "manifest.parquet"
 
     @property
     def embeddings(self) -> Path:

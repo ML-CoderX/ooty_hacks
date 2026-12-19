@@ -29,7 +29,7 @@ def check(paths: RunPaths, submission: bool) -> None:
     predictions = read_json(paths.outputs / "predictions.json")
     clusters = read_json(paths.outputs / "clusters.json")
     reviews = read_json(paths.outputs / "adaption_log.json")
-    metrics = read_json(paths.outputs / "metrics.json")
+    metrics = read_json(paths.outputs / "legacy_metrics.json")
     require(len(predictions) == len(events) and {item["event_id"] for item in predictions} == set(events),
             "Predictions must contain exactly one record per manifest event.")
     known_cluster_ids = {item["cluster_id"] for item in clusters}
@@ -55,7 +55,7 @@ def check(paths: RunPaths, submission: bool) -> None:
     require(len(reviews) == len(events), "Each event requires review provenance.")
     require(metrics["primary"]["events"] > 0, "No scored, nonsynthetic held-out events.")
     require(config(paths.config)["seed"] == metrics["seed"], "Evaluation seed differs from run config.")
-    require(metrics["prediction_fingerprint"] == key(predictions), "Evaluation is stale. Run python -m src.evaluate.")
+    require(metrics["prediction_fingerprint"] == key(predictions), "Evaluation is stale. Run python -m src.evaluate --legacy.")
     LOG.info("PASS held-out evaluation and Adaption audit coverage")
     with tempfile.TemporaryDirectory() as folder:
         isolated = replace(paths, outputs=Path(folder))

@@ -80,6 +80,7 @@ def _valid_image_quality(rows: Sequence[ManifestRow], config: ProjectConfig) -> 
 def collect_observations(
     manifest: pd.DataFrame, config: ProjectConfig, *,
     fitted: dict[Modality, tuple[SpeciesHead, OpenSetGate, MediaEmbeddings]] | None = None,
+    adaptive: bool = True,
                          ) -> tuple[list[Observation], dict[Modality, SpeciesHead]]:
     """Join cached features, modality heads, novelty gates and upstream quality by media ID."""
     from .classify import load_embeddings, load_head
@@ -114,6 +115,8 @@ def collect_observations(
             continue
         heads[modality] = head
         probs, decisions = gate.assess(head, cache, ids, config)
+        if not adaptive:
+            decisions = gate.decisions(probs, decisions, cache.noise_ids, config, adaptive=False)
         for row in selected:
             decision = decisions.loc[row.id]
             if pd.isna(decision["state"]):
@@ -179,7 +182,8 @@ def _cached_augmented(row: ManifestRow, variant: str, encoder: str, settings: ob
     return vectors
 
 
-def _augment_audio(row: ManifestRow, head: SpeciesHead, index: int, config: ProjectConfig) -> tuple[Quality, np.ndarray]:
+def _augment_audio(row: ManifestRow, head: SpeciesHead, index: int, config: ProjectConfig, *,
+                   encoder_loader=None) -> tuple[Quality, np.ndarray]:
     level = (20, 10, 5)[index % 3]
     wave, _ = load_audio(ROOT / row.path)
     degraded = noise.white_noise(wave, level, np.random.default_rng(config.seed + index))
@@ -187,7 +191,8 @@ def _augment_audio(row: ManifestRow, head: SpeciesHead, index: int, config: Proj
     windows = list(iter_windows(degraded, settings))
     vectors = _cached_augmented(
         row, f"white-noise-{level}-{index}", head.encoder, settings, config,
-        lambda: audio.encode_windows(load_encoder(config, head.encoder), [window for _, _, window in windows],
+        lambda: audio.encode_windows(encoder_loader() if encoder_loader else load_encoder(config, head.encoder),
+                                     [window for _, _, window in windows],
                                      settings.batch_size, head.encoder)[0],
     )
     noise_path = config.paths.heads / "audio_noise.json"
@@ -219,7 +224,7 @@ def _augment_image(row: ManifestRow, head: SpeciesHead, index: int, reference: n
 
 
 def validation_examples(observations: Sequence[Observation], heads: dict[Modality, SpeciesHead], manifest: pd.DataFrame,
-                        config: ProjectConfig) -> list[ReliabilityExample]:
+                        config: ProjectConfig, *, augment: bool = True) -> list[ReliabilityExample]:
     """Label clean and degraded validation quality by actual calibrated-head correctness."""
     from .classify import MediaEmbeddings
 
@@ -229,6 +234,8 @@ def validation_examples(observations: Sequence[Observation], heads: dict[Modalit
     examples = [ReliabilityExample(obs.row.event_id, obs.row.modality, obs.quality,
                                    ranked(obs.signal.probabilities, 1)[0].species == obs.row.label)
                 for obs in clean]
+    if not augment:
+        return examples
     by_event: dict[str, set[Modality]] = {}
     for obs in clean:
         by_event.setdefault(obs.row.event_id, set()).add(obs.row.modality)

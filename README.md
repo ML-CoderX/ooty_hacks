@@ -10,7 +10,7 @@ Use Python 3.11. From the project directory, activate a virtual environment and 
 python -m pip install -r requirements.txt
 python -m pytest -q
 python -m src.pipeline --demo --offline
-python -m src.evaluate
+python -m src.evaluate --legacy
 python -m src.acceptance --offline
 python -m streamlit run dashboard/app.py
 ```
@@ -20,7 +20,7 @@ Offline inference requires the sample inventory, media, and matching feature cac
 ```bash
 python -m src.ingest.prepare_demo /path/to/nacti_metadata.csv.zip
 python -m src.pipeline --demo
-python -m src.evaluate
+python -m src.evaluate --legacy
 ```
 
 The supplied inventory and source references can resume missing media downloads with `python -m src.ingest.prepare_demo --resume`. Then run `python -m src.pipeline --demo` to refresh the manifest and populate the pretrained cache. The fixture tests run independently of those downloads. Wildlife audio downloads and the pretrained cache were incomplete during workspace verification.
@@ -51,7 +51,17 @@ Model references. [AST checkpoint](https://huggingface.co/MIT/ast-finetuned-audi
 
 The demo pairs independent bird recordings and mammal frames to exercise the multimodal code. These events have `synthetic_pairing=true` and appear separately in evaluation. A supported bird and mammal in the same event produce `ambiguous`, `species=null`, and `conflict=false`. Competing identifications for one image region set `conflict=true`. Audio windows support co-occurring call labels and image detections preserve individual boxes. Audio localization and partial framing scores are approximate.
 
-The manifest reserves `__noise__` for known background examples. Procedural audio controls are excluded from primary evaluation. All measured performance is written by `src/evaluate.py` to `outputs/metrics.json`. Unsupported metrics are null. Exact time and box localization metrics require interval or instance annotations.
+The legacy prototype reserves `__noise__` for labeled background examples and excludes procedural audio controls from its primary evaluation. Its diagnostic report is `outputs/legacy_metrics.json`.
+
+### Grading report
+
+```bash
+python evaluate.py --stub
+python evaluate.py --fast
+python evaluate.py
+```
+
+The grading evaluator uses the Biodiscover pipeline under `biodiscover/`. Prepare its demo manifest and embedding caches first. The root command writes `outputs/metrics.json`, `outputs/metrics.md`, and 150 DPI figures under `outputs/figures/`. Pass `--manifest`, `--cache`, `--inputs`, or `--outputs` to work with isolated artifacts. `--inputs` supplies pipeline timings, data audits, and the adaptation demo report. Unsupported measurements are shown as `n/a`. See [Biodiscover evaluation](biodiscover/README.md#seven-criterion-grading-report) for details.
 
 ## Adaption Labs and promotion
 

@@ -385,9 +385,16 @@ def discover(
             if ssl == use_ssl:
                 chosen_positions, chosen_labels = positions, assignment
             metrics = _metrics(base[pool], assignment, pool_truth, config.seed)
+            pool_ids = np.asarray(ids)[pool]
+            noise_profiles = _quality(config, "audio", "snr_db")
+            sharpness = _quality(config, "image", "blur")
+            artifact_flags = [bool(artifact_reasons(manifest.loc[manifest["event_id"].isin(pool_ids[assignment == label])],
+                                                    prior, config, noise_profiles, sharpness))
+                              for label in sorted(set(assignment) - {-1})]
             runs["with_ssl" if ssl else "without_ssl"] = {
                 **metrics, "method": method, "heldout_total_events": len(truth),
                 "heldout_species_count": len(set(truth.values())) if truth else None,
+                "environmental_artifact_fraction": float(np.mean(artifact_flags)) if artifact_flags else None,
             }
     assignments = np.full(len(ids), -1)
     assignments[pool] = chosen_labels

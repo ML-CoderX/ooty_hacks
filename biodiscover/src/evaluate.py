@@ -1,4 +1,4 @@
-"""Evaluate held-out predictions and the incremental effect of Adaption text."""
+"""Publish the Biodiscover grading report and expose diagnostic scoring helpers."""
 
 import argparse
 import json
@@ -265,7 +265,7 @@ def run_open_set_evaluation(config: ProjectConfig) -> dict:
 
 
 def _merge_metrics(config: ProjectConfig, updates: dict) -> None:
-    path = config.paths.outputs / "metrics.json"
+    path = config.paths.outputs / "diagnostics.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(str(path) + ".lock", timeout=10):
         current = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
@@ -518,10 +518,47 @@ def evaluate_predictions(
             "cluster_count": len(clusters), "adaption_effect": adaption_effect(manifest, config)}
 
 
-def main() -> None:
+def run_grading(
+    config: ProjectConfig, *, inputs: Path | None = None, fast: bool = False, stub: bool = False,
+    validate_existing: bool = False,
+) -> dict:
+    """Run the sole grading report publisher, or validate an existing artifact set."""
+    from .benchmark import collect_report
+    from .evaluation_figures import publish, validate_report
+
+    outputs = config.paths.outputs
+    with FileLock(str(outputs / "metrics.json.lock"), timeout=60):
+        if stub and validate_existing and (outputs / "metrics.json").is_file():
+            report = validate_report(outputs)
+        else:
+            report, plots, elapsed = collect_report(config, inputs or outputs, fast=fast, stub=stub)
+            publish(report, plots, outputs, elapsed)
+    if stub:
+        print(f"Validated grading JSON, Markdown and PNG structure in {outputs}")
+        return report
+    known = report["known_species_recognition"]["fused"]["top_1"]
+    headline = (
+        ("Known fused accuracy", known),
+        ("Novelty AUROC", report["unknown_detection"]["auroc"]),
+        ("Novelty recall at 5% FPR", report["unknown_detection"]["recall_at_5pct_fpr"]),
+        ("Fused gain over best single modality", report["multimodal_integration"]["fused_gain_over_best_single"]),
+        ("Cluster ARI", report["clustering_quality"]["without_ssl"]["ari"]),
+        ("Fused calibration ECE", report["noise_and_uncertainty"]["ece"]),
+    )
+    print(f"Evaluation status {report['system']['status']}")
+    print(f"{'Headline metric':<39} {'Mean':>8} {'SD':>8} {'Draws':>6} {'Samples':>8}")
+    for label, metric in headline:
+        value = "n/a" if metric["value"] is None else f"{metric['value']:.4f}"
+        sd = "n/a" if metric.get("std") is None else f"{metric['std']:.4f}"
+        print(f"{label:<39} {value:>8} {sd:>8} {metric['n']:>6} {metric['n_samples']:>8}")
+    print(f"Wrote grading report and figures to {outputs}")
+    return report
+
+
+def main(*, default_outputs: Path | None = None) -> None:
     """Update modality diagnostics without requiring multimodal predictions."""
     parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group(required=True)
+    mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--adaption-effect", action="store_true")
     mode.add_argument("--vision", action="store_true")
     mode.add_argument("--open-set", action="store_true")
@@ -530,9 +567,31 @@ def main() -> None:
     parser.add_argument("--degradation", action="store_true")
     parser.add_argument("--quality-only", action="store_true")
     parser.add_argument("--no-adaption", action="store_true")
+    parser.add_argument("--fast", action="store_true", help="Bound train, calibration, and degradation cohorts")
+    parser.add_argument("--stub", action="store_true", help="Validate report files without fitting or scoring")
+    parser.add_argument("--manifest", type=Path, help="Override the Biodiscover manifest")
+    parser.add_argument("--cache", type=Path, help="Biodiscover cache root containing embeddings and quality")
+    parser.add_argument("--inputs", type=Path, help="Directory containing pipeline and adaptation artifacts")
+    parser.add_argument("--outputs", type=Path, help="Report and figure destination")
     args = parser.parse_args()
     configure_logging()
     config = get_config()
+    if not any((args.adaption_effect, args.vision, args.open_set, args.fusion)):
+        inputs = (args.inputs or config.paths.outputs).resolve()
+        paths = config.paths.model_copy(update={
+            "data": args.manifest.resolve().parent if args.manifest else config.paths.data,
+            "manifest_file": args.manifest.resolve() if args.manifest else config.paths.manifest_file,
+            "cache": args.cache.resolve() if args.cache else config.paths.cache,
+            "outputs": (args.outputs or default_outputs or config.paths.outputs).resolve(),
+        })
+        config = config.model_copy(update={"paths": paths})
+        if args.no_adaption:
+            config = config.model_copy(update={"adaption": config.adaption.model_copy(update={"enabled": False})})
+        try:
+            run_grading(config, inputs=inputs, fast=args.fast, stub=args.stub, validate_existing=True)
+        except (ValueError, OSError) as exc:
+            parser.exit(1, f"{exc}\n")
+        return
     if args.fixture_scores and not args.fusion:
         parser.error("--fixture-scores requires --fusion")
     if args.vision:

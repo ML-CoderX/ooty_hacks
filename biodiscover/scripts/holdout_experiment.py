@@ -154,15 +154,24 @@ def hidden_event_labels(manifest: pd.DataFrame, species: list[str] | tuple[str, 
 
 def fit_draw_model(
     modality: Modality, manifest: pd.DataFrame, config: ProjectConfig, embeddings: MediaEmbeddings,
+    *, fast: bool = False,
 ):
     """Fit a held-out draw head and gate, sharing the same validation-only tuning in both demos."""
     train, val = fitting_splits(manifest, modality, config)
+    if fast:
+        def bounded(rows: pd.DataFrame, limit: int) -> pd.DataFrame:
+            groups = rows[["label", "event_id"]].drop_duplicates().sort_values("event_id")
+            selected = groups.sample(frac=1, random_state=config.seed).groupby("label").head(limit)["event_id"]
+            return rows.loc[rows["event_id"].isin(selected)]
+
+        train, val = bounded(train, 24), bounded(val, 12)
     cached = embeddings.subset([*train["id"], *val["id"]])
     cached_labels = set(train.loc[train["id"].isin(cached.vectors), "label"])
     if len(cached_labels) < 2 or not (val["id"].isin(cached.vectors) & val["label"].isin(cached_labels)).any():
         return None
     with threadpool_limits(limits=2):
-        settings, tuning = tune_novelty(modality, train, val, cached, config)
+        settings, tuning = ((config.novelty, {"status": "fixed_fast_settings"}) if fast
+                            else tune_novelty(modality, train, val, cached, config))
         tuned = config.model_copy(update={"novelty": settings})
         head = fit_species_head(modality, train, val, cached, tuned)
         gate = fit_open_set_gate(head, train, val, cached, tuned)
@@ -239,7 +248,7 @@ def run_experiment(config: ProjectConfig) -> dict:
     if not panels:
         raise ValueError("No test novelty scores. Generate cached demo embeddings with python -m src.pipeline --stage embed")
     result_path = config.paths.outputs / "holdout_results.json"
-    plot_path = config.paths.figures / "novelty_histogram.png"
+    plot_path = config.paths.outputs / "holdout_experiment" / "figures" / "novelty_histogram.png"
     draw_histograms(panels, plot_path, fixture)
     save_json(result_path, report)
     print(f"\nWrote {result_path} and {plot_path}")

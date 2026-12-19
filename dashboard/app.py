@@ -112,13 +112,16 @@ def run_dashboard(paths: RunPaths = RunPaths()) -> None:
         st.subheader("Class growth history")
         st.json(changes, expanded=False)
     with evaluation:
-        metrics_path = paths.outputs / "metrics.json"
-        if not metrics_path.is_file():
-            st.info("Run python -m src.evaluate to generate evaluation results.")
+        grading = paths.outputs / "metrics.md"
+        metrics_path = paths.outputs / "legacy_metrics.json"
+        if grading.is_file():
+            st.markdown(grading.read_text(encoding="utf-8"))
+        elif not metrics_path.is_file():
+            st.info("Run python evaluate.py for grading results or python -m src.evaluate --legacy for this prototype.")
         else:
             metrics = read_json(metrics_path)
             if metrics.get("prediction_fingerprint") != key(predictions):
-                st.info("Predictions changed. Run python -m src.evaluate to refresh results.")
+                st.info("Predictions changed. Run python -m src.evaluate --legacy to refresh results.")
             else:
                 st.subheader("Held-out test")
                 st.dataframe(pd.DataFrame(metrics["primary"].items(), columns=["Metric", "Value"]).astype(str),

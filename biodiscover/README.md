@@ -28,7 +28,7 @@ The pipeline runs ingest, embed, train, predict, cluster, explain, and evaluate 
 
 - `data/manifest.parquet` contains synthetic audio and image rows with relative media paths. Its schema metadata includes `stub=true`.
 - `outputs/predictions.json` and `outputs/clusters.json` contain a top-level `stub` flag and arrays under `predictions` and `clusters`. The prediction CSV includes a `stub` column and JSON-encoded nested values.
-- `outputs/metrics.json` includes fixture counts and null performance metrics. Run the evaluation stage to regenerate it.
+- `outputs/metrics.json` has the grading schema with null performance metrics in stub mode.
 - Generated media, caches, and outputs are ignored by Git. Both teammates can generate them locally using the configured seed.
 
 ## Data layer
@@ -82,7 +82,7 @@ Vision reads image rows from `data/manifest.parquet`. The default model is OpenC
 
 `cache/quality/image.parquet` records blur percentile (higher is sharper), exposure, texture and patch disagreement, empty probabilities, and tile evidence. Empty scoring blends shared CLIP prompts with a train-only logistic head when both classes have labels. Frames that cross the empty threshold carry `image_noise` for event inference. Tile boxes are normalized quadrants and include the maximum tile similarity by class. Multiple distinct high-scoring species labels indicate possible multiple animals.
 
-Use `python -m src.vision --quality-only` and `python -m src.evaluate --vision --quality-only --degradation` for pixel measurements before weights are available. The evaluator writes image metrics to `outputs/metrics.json`, labels fixture results, and saves `outputs/figures/image_quality_examples.png`. Degradation reports sharpness and visibility on a fixed held-out sample, using the clean manifest's Laplacian distribution as the percentile reference.
+Use `python -m src.vision --quality-only` and `python -m src.evaluate --vision --quality-only --degradation` for pixel measurements before weights are available. The diagnostic command writes to `outputs/diagnostics.json`, labels fixture results, and saves `outputs/figures/image_quality_examples.png`. Degradation reports sharpness and visibility on a fixed held-out sample, using the clean manifest's Laplacian distribution as the percentile reference.
 
 ## Adaptive fusion and ecology
 
@@ -98,7 +98,7 @@ Fused novelty is the maximum of each modality's novelty score multiplied by its 
 
 The ecological prior multiplies the pooled posterior by `(floor + (1 - floor) * plausibility) ** alpha` before normalization. The prediction records both rankings, ecological flags and surprise. Missing context is neutral and omitted from the plausibility average. The checked-in habitat profiles are illustrative Nilgiris defaults for the synthetic classes. Editable preferences are in `data/habitat_table.csv`. Adaption's unverified suggestions are published separately and any receipt-backed support is capped at 5%.
 
-The ablation uses the same paired, labeled known test events for every row. The dropout run draws disjoint audio and image removal groups. `outputs/metrics.json` labels simulated scores and contains the ablation, dropout metrics and conflict examples. `outputs/diversity_report.json` contains observed counts, richness, Shannon diversity and site-level species co-occurrence. Fixture output describes the simulation.
+The diagnostic ablation uses the same paired, labeled known test events for every row. The dropout run draws disjoint audio and image removal groups. `outputs/diagnostics.json` labels simulated scores and contains these diagnostics and conflict examples. `outputs/diversity_report.json` contains observed counts, richness, Shannon diversity and site-level species co-occurrence.
 
 ## Explanations and investigation queue
 
@@ -145,7 +145,7 @@ Each modality fits a species classifier on the train split and a temperature on 
 
 The thresholds in `cache/models/thresholds.json` are fitted on validation scores grouped by true species. At inference the predicted species selects its threshold. Under ten scored validation examples, the class uses the pooled cutoff and is marked `low_support`. The noise and ambiguity checks also affect how many validation records receive a known decision.
 
-The benchmark uses three seeded pairs of species by default. Set exactly two names in `holdout_species` to run one fixed pair. The script excludes those species and their events from fitting, selects novelty settings using only the remaining training and validation data, then evaluates on the original test split. It writes `outputs/holdout_results.json` and `outputs/figures/novelty_histogram.png`. The empirical recall at 5% FPR uses the test ROC on scoreable records and reports their counts. The adaptive and global comparison uses the same test roster and the thresholds fitted on validation. Synthetic fixtures are labeled in the output.
+The benchmark uses three seeded pairs of species by default. Set exactly two names in `holdout_species` to run one fixed pair. The script excludes those species and their events from fitting, selects novelty settings using only the remaining training and validation data, then evaluates on the original test split. Its modality diagnostics are in `outputs/holdout_results.json` and `outputs/holdout_experiment/figures/novelty_histogram.png`. Synthetic fixtures are labeled in the output.
 
 ## Candidate discovery and class growth
 
@@ -160,3 +160,17 @@ Discovery clusters novel, ambiguous, and unlabeled events with usable embeddings
 Set `clustering.use_ssl_projection` to enable contrastive refinement in the pipeline. The holdout benchmark compares both settings on the same event pool and prints silhouette, adjusted Rand index, normalized mutual information, and purity. Held-out membership coverage and assigned-cluster counts are in the JSON report.
 
 The review API accepts `promote_cluster(cluster_id, name, confirm_by)`, `merge_clusters(a, b)`, and `reject_cluster(cluster_id, reason)`. Promotion uses cached features, caps training replay per class, and calibrates the new class on disjoint reviewed events. The new class uses its own validation scores plus the configured ambiguity margin, with low support recorded. Human labels are persisted for subsequent training and inference. The adaptation demo uses isolated heads and reserves unseen events before discovery. It writes a before/after table, `outputs/figures/adaptation_before_after.png`, and the reviewed artifacts under `outputs/adaptation_demo/`.
+
+## Seven-criterion grading report
+
+```bash
+python evaluate.py --stub
+python evaluate.py --fast
+python evaluate.py
+```
+
+Run from either project directory. The command writes `metrics.json`, `metrics.md`, and the grading PNGs under the selected `outputs/` directory. Full evaluation refits on three seeded held-out species pairs and rejects overlapping record or event IDs before scoring. Fast evaluation retains the test roster and three draws, caps training and calibration events per class, uses the configured novelty settings, and caps raw-media degradation cohorts. The evaluator labels synthetic input and leaves unsupported metrics null.
+
+The empirical recall and precision at 5% FPR describe the test ROC. A separate table uses a cutoff estimated on known validation events and reports its observed test rate. Both deployed gates are scored on the same test roster. Means and sample standard deviations summarize measured draws, and sample counts add record appearances across draws. Investigation yield counts verified hidden test events in the top of the full review queue.
+
+Pipeline timings come from `stage_runtime.json`. The grading report retains the first evaluation runtime for a score fingerprint so repeating the same benchmark does not change reported durations. It also verifies deterministic metric reduction on the frozen fold observations. Run the adaptation demo first to include forgetting and new-class accuracy in the grading report.

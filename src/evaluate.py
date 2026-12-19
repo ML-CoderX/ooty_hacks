@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import logging
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -147,12 +149,12 @@ def evaluate(paths: RunPaths) -> dict[str, Any]:
                 if revised is not None:
                     after_promotion.append((by_event[event], *revised))
             result["post_promotion"] = summarize_metrics(after_promotion)
-    write_json(paths.outputs / "metrics.json", result)
+    write_json(paths.outputs / "legacy_metrics.json", result)
     LOG.info("Wrote metrics for %s primary held-out events to %s", result["primary"]["events"], paths.outputs)
     return result
 
 
-def main() -> None:
+def legacy_main() -> None:
     """Evaluate a pipeline result against its corresponding manifest."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=ROOT / "data" / "manifest.parquet")
@@ -166,6 +168,15 @@ def main() -> None:
     except (ValueError, OSError) as exc:
         LOG.error("%s", exc)
         raise SystemExit(1) from exc
+
+
+def main() -> None:
+    """Forward the root module entry point to the grading evaluator by default."""
+    if "--legacy" in sys.argv:
+        sys.argv.remove("--legacy")
+        legacy_main()
+    else:
+        raise SystemExit(subprocess.call([sys.executable, str(ROOT / "evaluate.py"), *sys.argv[1:]]))
 
 
 if __name__ == "__main__":

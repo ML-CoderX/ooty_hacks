@@ -82,8 +82,8 @@ def test_artifacts_agree_on_events_and_clusters(generated: ProjectConfig) -> Non
     assert [row["event_id"] for row in csv_rows] == [item.event_id for item in predictions]
     assert all(row["stub"] == "true" for row in csv_rows)
     metrics = load_json(paths.outputs / "metrics.json")
-    assert metrics["stub"] is True and metrics["macro_f1"] is None
-    assert metrics["state_counts"]["novel"] == 6
+    assert metrics["system"]["status"] == "stub"
+    assert metrics["known_species_recognition"]["fused"]["macro_f1"]["value"] is None
 
 
 def test_stage_entry_points_and_skip_embed(generated: ProjectConfig, tmp_path: Path) -> None:

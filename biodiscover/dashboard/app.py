@@ -43,7 +43,7 @@ def adaption_panel(outputs: Path) -> None:
         if profiles:
             st.subheader("Unverified promoted-cluster profiles")
             st.dataframe(profiles, hide_index=True)
-    metrics = outputs / "metrics.json"
+    metrics = outputs / "diagnostics.json"
     if metrics.is_file():
         effect = json.loads(metrics.read_text(encoding="utf-8")).get("adaption_effect")
         if effect:

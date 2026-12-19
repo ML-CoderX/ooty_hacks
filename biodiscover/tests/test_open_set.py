@@ -179,7 +179,7 @@ def test_run_holdout_experiment(cached_demo, capsys) -> None:
     assert "Validation ECE" in output and "macro-F1" in output
     assert "recall@5%FPR" in output and "adaptive" in output and "global" in output
     assert (config.paths.outputs / "holdout_results.json").is_file()
-    assert (config.paths.figures / "novelty_histogram.png").is_file()
+    assert (config.paths.outputs / "holdout_experiment" / "figures" / "novelty_histogram.png").is_file()
 
 
 def test_adaptation_demo_preserves_old_accuracy_and_scores_unseen_events(cached_demo) -> None:

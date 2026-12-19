@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 from pathlib import Path
 from random import Random
 import sys
@@ -137,6 +138,7 @@ def run_demo(config: ProjectConfig) -> dict:
         print("Old-class top-1 change " + ("unmeasured" if delta is None else f"{delta:+.2f} percentage points"))
         print(table.to_string(index=False))
         report = {"fixture": fixture, "heldout_species": list(pair), "promoted_species": name,
+                  "manifest_sha256": hashlib.sha256(config.paths.manifest.read_bytes()).hexdigest(),
                   "cluster_id": candidate.cluster_id, "novel_before_promotion": novel, "cluster_status": "promoted",
                   "known_after_promotion": new_after, "forgetting_delta_points": delta,
                   "meets_acceptance": new_after > new_before and delta is not None and abs(delta) < 2,

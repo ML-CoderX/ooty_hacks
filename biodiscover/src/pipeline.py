@@ -164,24 +164,10 @@ def stage_explain(config: ProjectConfig, stub: bool) -> Path:
 
 
 def stage_evaluate(config: ProjectConfig, stub: bool) -> Path:
-    """Read the final artifacts and publish the evaluator's metrics JSON."""
-    manifest = _load_manifest(config, stub)
-    payload = _artifact(_output(config, "predictions.json"), stub)
-    predictions = validate_predictions(payload["predictions"])
-    cluster_payload = _artifact(_output(config, "clusters.json"), stub)
-    groups = [ClusterRecord.model_validate(item) for item in cluster_payload["clusters"]]
-    metrics = {**fixtures.fixture_metrics(predictions), "adaption_effect": evaluate.empty_effect("stub_pipeline")} if stub else evaluate.evaluate_predictions(
-        predictions, groups, manifest, config,
-    )
-    path = _output(config, "metrics.json")
-    if not stub and path.is_file():
-        previous = json.loads(path.read_text(encoding="utf-8"))
-        diagnostics = ("audio_noise", "audio_degradation", "image_empty", "image_degradation", "species_open_set",
-                       "fusion_ecology", "fusion_ecology_fixture")
-        metrics.update({key: previous[key] for key in diagnostics if key in previous})
-    save_json(path, {**metrics, "stub": stub})
-    config.paths.figures.mkdir(parents=True, exist_ok=True)
-    return path
+    """Delegate grading artifacts to the evaluation entry point."""
+    _load_manifest(config, stub)
+    evaluate.run_grading(config, stub=stub)
+    return _output(config, "metrics.json")
 
 
 def run_pipeline(
@@ -204,14 +190,27 @@ def run_pipeline(
         "cluster": stage_cluster, "explain": stage_explain, "evaluate": stage_evaluate,
     }
     start = perf_counter()
+    runtime_path = _output(config, "stage_runtime.json")
+    timings = json.loads(runtime_path.read_text(encoding="utf-8")) if stage and runtime_path.is_file() else {}
+    failures = timings.setdefault("failures", {})
     for name in (stage,) if stage else STAGES:
         if name == "embed" and skip_embed:
             LOG.info("embed skipped by request")
             continue
-        if name == "ingest":
-            path = stage_ingest(config, stub, dataset=dataset, holdout_species=holdout_species)
-        else:
-            path = operations[name](config, stub)
+        started = perf_counter()
+        try:
+            if name == "ingest":
+                path = stage_ingest(config, stub, dataset=dataset, holdout_species=holdout_species)
+            else:
+                path = operations[name](config, stub)
+        except Exception as exc:
+            failures[name] = type(exc).__name__
+            timings[name] = perf_counter() - started
+            save_json(runtime_path, timings)
+            raise
+        failures.pop(name, None)
+        timings[name] = perf_counter() - started
+        save_json(runtime_path, timings)
         LOG.info("%s -> %s", name, path)
     LOG.info("Completed %s in %.2f s (stub=%s)", stage or "pipeline", perf_counter() - start, stub)
 
