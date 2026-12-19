@@ -89,6 +89,18 @@ class ModalityDropout(Contract):
     image: Probability
 
 
+class AdaptionSettings(Contract):
+    """Budget and feature controls for the optional-at-runtime sponsor stage."""
+
+    enabled: bool = True
+    max_credits: Annotated[float, Field(ge=0)] = 1.0
+    pilot_rows: Annotated[int, Field(ge=1, le=30)] = 30
+    use_cached_fallback: bool = True
+    blend_weight: Probability = 0.15
+    timeout_seconds: PositiveFloat = 300
+    poll_seconds: PositiveFloat = 3
+
+
 class ProjectConfig(Contract):
     """Typed project configuration shared by all stages."""
 
@@ -100,6 +112,7 @@ class ProjectConfig(Contract):
     vision: VisionSettings
     modality_dropout: ModalityDropout
     holdout_species: list[Nonempty] = Field(default_factory=list)
+    adaption: AdaptionSettings = Field(default_factory=AdaptionSettings)
 
 
 @lru_cache(maxsize=1)

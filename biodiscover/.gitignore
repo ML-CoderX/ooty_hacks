@@ -3,6 +3,9 @@
 !/data/.gitkeep
 !/data/species_map.csv
 !/data/label_synonyms.csv
+!/data/habitat_table.csv
+!/data/adaption/
+/cache/adaption/
 /cache/embeddings/*
 !/cache/embeddings/.gitkeep
 /cache/heads/*
@@ -12,3 +15,4 @@
 !/outputs/figures/.gitkeep
 __pycache__/
 .pytest_cache/
+.env

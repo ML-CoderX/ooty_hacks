@@ -14,6 +14,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from . import audio, classify, cluster, evaluate, explain, stub as fixtures, vision
+from .adaption_stage import AdaptionStage
+from .adaption_knowledge import run_species_knowledge
 from .config import ProjectConfig, get_config
 from .ingest.build import build_dataset
 from .logging_utils import configure_logging, get_logger
@@ -23,7 +25,7 @@ from .schema import (
 )
 
 LOG = get_logger(__name__)
-STAGES = ("ingest", "embed", "train", "predict", "cluster", "explain", "evaluate")
+STAGES = ("ingest", "adaption", "embed", "train", "predict", "cluster", "explain", "evaluate")
 
 
 def _output(config: ProjectConfig, name: str) -> Path:
@@ -75,11 +77,20 @@ def stage_embed(config: ProjectConfig, stub: bool) -> Path:
     manifest = _load_manifest(config, stub)
     if stub:
         return fixtures.embed_manifest(manifest, config)
-    for modality, embed in (("audio", audio.embed_audio), ("image", vision.embed_images)):
+    for modality, embed in (("image", vision.embed_images), ("audio", audio.embed_audio)):
         rows = manifest[manifest["modality"] == modality]
         if not rows.empty:
             embed(rows, config)
     return config.paths.embeddings
+
+
+def stage_adaption(config: ProjectConfig, stub: bool) -> Path:
+    """Run U1 after ingestion and before any embedding work."""
+    if stub:
+        AdaptionStage(config).skip("stub_pipeline")
+    else:
+        run_species_knowledge(config)
+    return config.paths.outputs / "adaption_log.json"
 
 
 def stage_train(config: ProjectConfig, stub: bool) -> Path:
@@ -121,7 +132,9 @@ def stage_cluster(config: ProjectConfig, stub: bool) -> Path:
     else:
         linked, groups = cluster.cluster_events(predictions, manifest, config)
     path = _output(config, "clusters.json")
-    save_json(path, {"stub": stub, "clusters": [item.model_dump(mode="json") for item in groups]})
+    save_json(path, {"stub": stub, "clusters": [item.model_dump(
+        mode="json", exclude={"adaption_profile"} if item.adaption_profile is None else set(),
+    ) for item in groups]})
     _save_stage_predictions(_output(config, "stages/predictions.clustered.json"), linked, stub)
     return path
 
@@ -145,7 +158,7 @@ def stage_evaluate(config: ProjectConfig, stub: bool) -> Path:
     predictions = validate_predictions(payload["predictions"])
     cluster_payload = _artifact(_output(config, "clusters.json"), stub)
     groups = [ClusterRecord.model_validate(item) for item in cluster_payload["clusters"]]
-    metrics = fixtures.fixture_metrics(predictions) if stub else evaluate.evaluate_predictions(
+    metrics = {**fixtures.fixture_metrics(predictions), "adaption_effect": evaluate.empty_effect("stub_pipeline")} if stub else evaluate.evaluate_predictions(
         predictions, groups, manifest, config,
     )
     path = _output(config, "metrics.json")
@@ -156,7 +169,7 @@ def stage_evaluate(config: ProjectConfig, stub: bool) -> Path:
 
 def run_pipeline(
     config: ProjectConfig, *, stub: bool = False, dataset: str | None = None,
-    skip_embed: bool = False, holdout_species: int = 0, stage: str | None = None,
+    skip_embed: bool = False, holdout_species: int = 0, stage: str | None = None, no_adaption: bool = False,
 ) -> None:
     """Execute the requested stage or all stages in dependency order."""
     if holdout_species < 0:
@@ -167,8 +180,10 @@ def run_pipeline(
         raise ValueError("--skip-embed cannot be combined with --stage embed")
     if stage not in (None, "ingest") and holdout_species:
         raise ValueError("--holdout-species applies to ingestion")
+    if no_adaption:
+        config = config.model_copy(update={"adaption": config.adaption.model_copy(update={"enabled": False})})
     operations: dict[str, Callable[..., Path]] = {
-        "embed": stage_embed, "train": stage_train, "predict": stage_predict,
+        "adaption": stage_adaption, "embed": stage_embed, "train": stage_train, "predict": stage_predict,
         "cluster": stage_cluster, "explain": stage_explain, "evaluate": stage_evaluate,
     }
     start = perf_counter()
@@ -192,6 +207,7 @@ def main() -> None:
     parser.add_argument("--skip-embed", action="store_true", help="Skip embedding and reuse existing cache")
     parser.add_argument("--holdout-species", type=int, default=0, metavar="N", help="Number of withheld species")
     parser.add_argument("--stage", choices=STAGES, help="Run a single stage using existing artifacts")
+    parser.add_argument("--no-adaption", action="store_true", help="Disable Adaption calls, priors and text blending")
     args = parser.parse_args()
     configure_logging()
     try:

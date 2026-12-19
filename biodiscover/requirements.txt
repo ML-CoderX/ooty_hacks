@@ -25,3 +25,6 @@ huggingface_hub==0.34.4
 kaggle==1.7.4.5
 pillow==11.3.0
 requests==2.32.5
+adaption==0.21.0
+python-dotenv==1.1.1
+filelock==3.18.0

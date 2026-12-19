@@ -48,3 +48,22 @@ The `demo` build uses the available downloaded sources. With no local demo data 
 `data/species_map.csv` defines **synthetic classes**. The source observations come from different continents. Bird-to-bird matches use related taxa where possible. The remaining draft mappings are marked `mixed`, with `cross_taxon_demo_mapping` on the output records. These pairing exercises provide no evidence that the source labels identify the same species. Synthetic locations have no coordinates, and their contextual fields are flagged. When both modalities are available, the build balances the sampled pools for approximately 70/15/15 labeled events and retains surplus media in the unlabeled split. With only one modality available, events use that modality.
 
 Set `holdout_species` in `config.yaml` to a list of demo class names. An entire held-out class goes to test, and the event IDs are written to `outputs/holdout.json`. The cleaner records missing values before the pairing stage assigns synthetic metadata. It drops exact duplicates, flags duplicate audio prefixes with matching duration, quarantines corrupt media and secondary near-duplicates in the unlabeled split, and uses `data/site_metadata.csv` for optional habitat and altitude fill. The optional site CSV takes `site_id,habitat,altitude_m`. The full audit is in `outputs/data_audit.json`.
+
+## Adaption Labs
+
+Place `ADAPTION_API_KEY` in the ignored `.env` file or set it in the process environment. The SDK uses the production API. The doctor checks one dataset listing with an authenticated client. SDK 0.21.0 exposes no standalone credit balance method. [SDK quickstart](https://docs.adaptionlabs.ai/adaptive-data-quickstart/)
+
+```bash
+python -m src.adaption_stage --doctor
+python -m src.adaption_stage --estimate-only
+python -m src.adaption_stage
+bash run_all.sh --dataset demo --no-adaption
+```
+
+The pipeline runs Adaption between ingestion and embedding. The pilot takes at most 30 rows from `data/adaption/species_seed.csv`, starting with visual questions, and leaves blank seed answers intact. Each request is estimated before launch. The default budget is one credit and is configurable in `config.yaml`. Retries use the same provider idempotency key. A validated matching cache replays without a paid launch. The log records live, cached, and skipped runs and preserves missing provider measurements as nulls. [Estimate and adaptation reference](https://docs.adaptionlabs.ai/api/python/resources/datasets/methods/adapt)
+
+After a genuine export, preserve the Parquet and receipt files under `data/adaption/cache/` with the generated species knowledge and facts files. The export's enhanced answers go to the review queue only when they match a pilot question and include a source URL. Ecological priors are unverified and contribute at most 5% of the score. The original seed file stays editable. `--no-adaption` disables API calls, ecological priors, and text blending.
+
+Build a real-data manifest and use `python -m src.vision` to populate the shared OpenCLIP image cache. Run `python -m src.evaluate --adaption-effect` to compare the same image prototypes and test events with and without Adaption descriptions. The evaluator reports few-shot accuracy for classes with at most five train images and novelty AUROC on held-out species. It excludes the synthetic acceptance fixture and reports null for unsupported measurements.
+
+Image class promotion uses separate reviewed events for the centroid and novelty radius, then queues a provider profile in the background. `python -m src.adapt --process-adaption-queue` resumes unfinished profiles. Downloaded profiles are attached as unverified. The dashboard shows run receipts, the review queue, and the ablation.

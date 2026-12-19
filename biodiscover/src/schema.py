@@ -175,6 +175,16 @@ class Prediction(Contract):
         return self
 
 
+class AdaptionProfile(Contract):
+    """Provider-generated cluster context awaiting human review."""
+
+    summary: Nonempty
+    source_url: Nonempty
+    verified: Literal[False] = False
+    dataset_id: Nonempty
+    run_id: Nonempty
+
+
 class ClusterRecord(Contract):
     """Candidate group of related novel events."""
 
@@ -188,6 +198,7 @@ class ClusterRecord(Contract):
     representative_ids: list[Nonempty]
     status: Literal["unnamed", "promoted"]
     name: Nonempty | None
+    adaption_profile: AdaptionProfile | None = None
 
     @model_validator(mode="after")
     def check_members(self) -> ClusterRecord:

@@ -1,5 +1,13 @@
 seed: 42
 holdout_species: []
+adaption:
+  enabled: true
+  max_credits: 1.0
+  pilot_rows: 30
+  use_cached_fallback: true
+  blend_weight: 0.15
+  timeout_seconds: 300
+  poll_seconds: 3
 paths:
   data: data
   cache: cache
