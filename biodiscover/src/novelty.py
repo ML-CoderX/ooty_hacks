@@ -181,7 +181,8 @@ class OpenSetGate:
             decisions.append((label, threshold, state, reason))
         result = scores.copy()
         columns = ["predicted_class", "threshold", "state", "reason_code"]
-        result[columns] = pd.DataFrame(decisions, index=scores.index, columns=columns)
+        decision_frame = pd.DataFrame(decisions, index=scores.index, columns=columns, dtype=object)
+        result[columns] = decision_frame.astype({"threshold": float})
         return result
 
 

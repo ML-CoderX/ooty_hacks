@@ -62,6 +62,7 @@ class Thresholds(Contract):
     biological_signal: Probability
     novelty_quantile: Probability
     conflict_margin: Probability
+    conflict_conf: Probability = 0.75
     cluster_min_size: Annotated[int, Field(ge=2)]
 
 
@@ -152,6 +153,36 @@ class ModalityDropout(Contract):
     audio: Probability
     image: Probability
 
+    @model_validator(mode="after")
+    def exclusive(self) -> ModalityDropout:
+        """Keep the two mutually exclusive drop arms within one probability mass."""
+        if self.audio + self.image > 1:
+            raise ValueError("Audio and image dropout probabilities must sum to at most one")
+        return self
+
+
+class FusionSettings(Contract):
+    """Validation support, fallback controls, and ambiguity penalties."""
+
+    min_validation: PositiveInt = 12
+    max_augmented_per_modality: PositiveInt = 30
+    audio_fallback: Probability = 0.70
+    image_fallback: Probability = 0.70
+    fallback_quality_weight: Probability = 0.75
+    conflict_penalty: Probability = 0.20
+    novelty_veto_relative_reliability: Probability = 0.65
+
+
+class EcologySettings(Contract):
+    """Strength of the soft prior and review thresholds."""
+
+    floor: Annotated[float, Field(gt=0, le=1)] = 0.35
+    alpha: Annotated[float, Field(ge=0)] = 0.55
+    altitude_scale_m: PositiveFloat = 350
+    surprise_thresh: Probability = 0.35
+    novelty_rate_threshold: Probability = 0.25
+    min_site_observations: PositiveInt = 5
+
 
 class AdaptionSettings(Contract):
     """Budget and feature controls for the optional-at-runtime sponsor stage."""
@@ -179,6 +210,8 @@ class ProjectConfig(Contract):
     target_tpr: Annotated[float, Field(gt=0, le=1)] = 0.95
     classification: ClassificationSettings = Field(default_factory=ClassificationSettings)
     novelty: NoveltySettings = Field(default_factory=NoveltySettings)
+    fusion: FusionSettings = Field(default_factory=FusionSettings)
+    ecology: EcologySettings = Field(default_factory=EcologySettings)
     adaption: AdaptionSettings = Field(default_factory=AdaptionSettings)
 
 

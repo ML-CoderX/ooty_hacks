@@ -15,7 +15,7 @@ from pandas import DataFrame
 from sklearn.metrics import confusion_matrix, f1_score, precision_recall_fscore_support, roc_auc_score, roc_curve
 from filelock import FileLock
 
-from .classify import (MODALITIES, MediaEmbeddings, SpeciesHead, fit_image_head, load_embeddings, load_head,
+from .classify import (MODALITIES, MediaEmbeddings, SpeciesHead, expected_calibration_error, fit_image_head, load_embeddings, load_head,
                        species_rows, training_image_vectors)
 from .config import ROOT, ProjectConfig, get_config
 from .logging_utils import configure_logging, get_logger
@@ -30,6 +30,107 @@ if TYPE_CHECKING:
 
 LOG = get_logger(__name__)
 METRICS = ("few_shot_accuracy", "heldout_novelty_auroc")
+
+
+def fusion_classification_metrics(samples: list[tuple[str, dict[str, float]]], bins: int) -> dict:
+    """Measure closed-set top-1 performance on a shared event cohort."""
+    if not samples:
+        return {"events": 0, "accuracy": None, "macro_f1": None, "ece": None}
+    labels = sorted({label for truth, probs in samples for label in (truth, *probs)})
+    probabilities = np.array([[probs.get(label, 0) for label in labels] for _, probs in samples])
+    truth = np.searchsorted(labels, [target for target, _ in samples])
+    predicted = probabilities.argmax(axis=1)
+    return {"events": len(samples), "accuracy": float(np.mean(predicted == truth)),
+            "macro_f1": float(f1_score(truth, predicted, average="macro", zero_division=0)),
+            "ece": expected_calibration_error(probabilities, truth, bins)}
+
+
+def fusion_evaluation(manifest: DataFrame, config: ProjectConfig, *, fixture: bool = False) -> dict:
+    """Run the five test ablations and mutually exclusive simulated modality dropout."""
+    from .ecology import EcologyPrior, diversity_report, event_context
+    from .fusion import MODALITIES, combine_modalities
+    from .fusion_events import event_prediction, group_events
+    from .fusion_inputs import collect_observations, dropout_assignments, reliability_for
+
+    synthetic = manifest["source_dataset"].astype(str).str.startswith(("fixture:", "stub_")).all()
+    if fixture:
+        from .fusion_fixture import fixture_observations
+
+        observations, reliability = fixture_observations(manifest, config)
+    else:
+        observations, heads = collect_observations(manifest, config)
+        if not heads:
+            return {"status": "unmeasured", "reason": "missing_calibrated_species_heads", "fixture": bool(synthetic)}
+        reliability = reliability_for(observations, heads, manifest, config)
+    events = {key: event for key, event in group_events(manifest, observations).items()
+              if event.rows[0].split == "test"}
+    train = {label for label in manifest.loc[manifest["split"] == "train", "label"].dropna()
+             if image_truth(label) == 1 and label not in config.holdout_species}
+    prior = EcologyPrior.load(config)
+    cohort = {}
+    for event_id, event in events.items():
+        truth = {row.label for row in event.rows if image_truth(row.label) == 1}
+        usable = {name for name, signal in event.signals.items() if signal.probabilities and signal.state != State.NOISE}
+        if len(truth) == 1 and truth <= train and usable == set(MODALITIES):
+            cohort[event_id] = (event, next(iter(truth)))
+    ablations = {name: [] for name in ("audio_only", "image_only", "fused_equal", "fused_adaptive", "fused_ecology")}
+    dropped_scores = []
+    dropped = dropout_assignments(list(cohort), config.seed, 0.30, 0.30)
+    for event_id, (event, truth) in cohort.items():
+        quality, signals = event.quality, event.signals
+        adaptive = combine_modalities(signals, quality, config, reliability)
+        final, _ = prior.posterior(adaptive.probabilities, event_context(event.rows))
+        for name in MODALITIES:
+            scores = combine_modalities({name: signals[name]}, quality, config, reliability).probabilities
+            ablations[f"{name}_only"].append((truth, scores))
+        ablations["fused_equal"].append((truth, combine_modalities(signals, quality, config, equal=True).probabilities))
+        ablations["fused_adaptive"].append((truth, adaptive.probabilities))
+        ablations["fused_ecology"].append((truth, final))
+        retained = {name: signal for name, signal in signals.items() if name != dropped.get(event_id)}
+        result = combine_modalities(retained, quality, config, reliability)
+        dropped_scores.append((truth, result.probabilities))
+    bins = config.classification.ece_bins
+    predictions = [event_prediction(event_id, event, reliability, prior, config) for event_id, event in events.items()]
+    diversity_report(predictions, manifest, config=config, fixture=fixture or None)
+    conflicts = {}
+    for item in predictions:
+        if item.conflict_details is not None:
+            details = item.conflict_details.model_dump(mode="json")
+            conflicts.setdefault(details["resolution"], []).append({
+                "event_id": item.event_id, "state": item.state.value, "species": item.species,
+                "confidence": item.confidence, "conflict": item.conflict, **details,
+            })
+    examples = [group[i] for i in range(5) for group in conflicts.values() if i < len(group)][:5]
+    status = "no_paired_test_cohort" if not cohort else "simulated_fixture" if fixture else "measured"
+    return {"status": status, "fixture": bool(synthetic), "simulated_scores": fixture,
+            "cohort": "same paired, labeled known test events for every ablation",
+            "test_events": len(events), "reliability": {name: "fitted" if name in reliability.coefficients else "fallback"
+                                                      for name in MODALITIES},
+            "ablations": {name: fusion_classification_metrics(scores, bins) for name, scores in ablations.items()},
+            "dropout": {**fusion_classification_metrics(dropped_scores, bins),
+                        **{f"{name}_removed": list(dropped.values()).count(name) for name in MODALITIES},
+                        "both_removed": 0}, "conflict_examples": examples}
+
+
+def run_fusion_evaluation(config: ProjectConfig, *, fixture: bool = False) -> dict:
+    """Save the fusion and ecology acceptance report to the shared metrics file."""
+    report = fusion_evaluation(pd.read_parquet(config.paths.manifest), config, fixture=fixture)
+    _merge_metrics(config, {"fusion_ecology_fixture" if fixture else "fusion_ecology": report})
+    LOG.info("Fusion evaluation %s", report["status"])
+    if "ablations" not in report:
+        LOG.info("Fusion evaluation reason %s", report["reason"])
+        return report
+    LOG.info("%-18s %6s %9s %9s %9s", "Ablation", "Events", "Top-1", "Macro F1", "ECE")
+    for name, row in report["ablations"].items():
+        values = [f"{row[key]:.3f}" if row[key] is not None else "unmeasured"
+                  for key in ("accuracy", "macro_f1", "ece")]
+        LOG.info("%-18s %6d %9s %9s %9s", name, row["events"], *values)
+    LOG.info("Dropout %s", json.dumps(report["dropout"], sort_keys=True))
+    for case in report["conflict_examples"]:
+        LOG.info("Conflict %s | audio %s, image %s | margin %.3f | %s | %s", case["event_id"],
+                 case["audio"]["species"], case["image"]["species"], case["posterior_margin"],
+                 case["resolution"], case["species"] or case["state"])
+    return report
 
 
 def binary_noise_metrics(truth: list[int], predicted: list[int]) -> dict[str, Any]:
@@ -424,17 +525,26 @@ def main() -> None:
     mode.add_argument("--adaption-effect", action="store_true")
     mode.add_argument("--vision", action="store_true")
     mode.add_argument("--open-set", action="store_true")
+    mode.add_argument("--fusion", action="store_true")
+    parser.add_argument("--fixture-scores", action="store_true")
     parser.add_argument("--degradation", action="store_true")
     parser.add_argument("--quality-only", action="store_true")
     parser.add_argument("--no-adaption", action="store_true")
     args = parser.parse_args()
     configure_logging()
     config = get_config()
+    if args.fixture_scores and not args.fusion:
+        parser.error("--fixture-scores requires --fusion")
     if args.vision:
         run_image_evaluation(config, degradation=args.degradation, quality_only=args.quality_only)
         return
     if args.degradation or args.quality_only:
         parser.error("--degradation and --quality-only require --vision")
+    if args.fusion:
+        if args.no_adaption:
+            config = config.model_copy(update={"adaption": config.adaption.model_copy(update={"enabled": False})})
+        run_fusion_evaluation(config, fixture=args.fixture_scores)
+        return
     if args.open_set:
         run_open_set_evaluation(config)
         return

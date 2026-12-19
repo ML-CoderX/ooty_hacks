@@ -103,7 +103,7 @@ def test_exact_cache_replay_and_verified_facts_stay_unverified(config: ProjectCo
     assert [action for action, _ in sdk.calls] == ["upload", "estimate", "launch"]
     assert sdk.calls[1][1] == sdk.calls[2][1]
     publish_facts(config, pilot, result)
-    facts = pd.read_csv(config.paths.data / "habitat_table.csv")
+    facts = pd.read_csv(config.paths.data / "habitat_facts.csv")
     assert len(facts) == 1 and facts.iloc[0]["source"] == "adaption"
     assert not facts.iloc[0]["verified"] and facts.iloc[0]["weight"] <= 0.05
     offline = AdaptionStage(config).execute(pilot, COLUMN_MAPPING, CONTROLS, RECIPE, "pilot")

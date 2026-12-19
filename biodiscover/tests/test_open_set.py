@@ -10,7 +10,7 @@ from threadpoolctl import threadpool_limits
 
 from scripts.holdout_experiment import run_experiment
 from src import audio, vision
-from src.classify import fit_head, load_head, pool_probabilities, predict_proba
+from src.classify import fit_head, load_head, pool_probabilities, predict_events, predict_proba, train_heads
 from src.config import Paths, get_config
 from src.novelty import decide_state, fit_gate, fit_thresholds, load_gate, predict_open_set
 from src.schema import State, validate_manifest
@@ -151,3 +151,17 @@ def test_run_holdout_experiment(cached_demo, capsys) -> None:
     assert "recall@5%FPR" in output and "adaptive" in output and "global" in output
     assert (config.paths.outputs / "holdout_results.json").is_file()
     assert (config.paths.figures / "novelty_histogram.png").is_file()
+
+
+def test_event_inference_uses_both_calibrated_heads(cached_demo) -> None:
+    config, manifest = cached_demo
+    config = config.model_copy(update={"fusion": config.fusion.model_copy(update={"min_validation": 100})})
+    with threadpool_limits(limits=2):
+        train_heads(manifest, config)
+        predictions = predict_events(manifest, config)
+    paired = [item for item in predictions if item.state == State.KNOWN]
+    assert paired
+    assert all(item.modalities_used == ["audio", "image"] for item in paired)
+    assert all(item.top_k_fused == item.top_k_final for item in paired)
+    assert all(sum(item.modality_weights.model_dump().values()) == pytest.approx(1) for item in paired)
+    assert (config.paths.models / "fusion_reliability.json").is_file()

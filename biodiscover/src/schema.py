@@ -147,6 +147,17 @@ class Quality(Contract):
     audio_snr_db: float | None
     image_blur: Probability | None
     image_occlusion: Probability | None
+    audio_biological_fraction: Probability | None = None
+    image_brightness: Probability | None = None
+
+
+class ConflictDetails(Contract):
+    """Confident claims and the pooled margin used to resolve them."""
+
+    audio: Candidate
+    image: Candidate
+    posterior_margin: Probability
+    resolution: Literal["ambiguous", "kept_with_penalty", "separate_subjects", "open_set_abstention"]
 
 
 class Prediction(Contract):
@@ -167,6 +178,11 @@ class Prediction(Contract):
     explanation: Nonempty
     investigation_priority: Probability
     evidence: Evidence
+    top_k_fused: list[Candidate] = Field(default_factory=list)
+    top_k_final: list[Candidate] = Field(default_factory=list)
+    conflict_details: ConflictDetails | None = None
+    eco_surprise: bool = False
+    ecology_flags: list[Nonempty] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_event(self) -> Prediction:
@@ -186,6 +202,10 @@ class Prediction(Contract):
             raise ValueError("audio evidence requires the audio modality")
         if self.evidence.image_boxes and "image" not in self.modalities_used:
             raise ValueError("image evidence requires the image modality")
+        if self.eco_surprise and self.state is not State.KNOWN:
+            raise ValueError("ecological surprise requires a known species")
+        if self.conflict_details is not None and self.conflict != (self.conflict_details.resolution != "separate_subjects"):
+            raise ValueError("conflict details must agree with the conflict flag")
         return self
 
 

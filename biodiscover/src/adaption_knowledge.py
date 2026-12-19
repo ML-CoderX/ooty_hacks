@@ -140,12 +140,12 @@ def publish_facts(config: ProjectConfig, pilot: pd.DataFrame, result: Result) ->
     destination = root / "adaption" / "species_knowledge_adapted.parquet"
     atomic_write(destination, lambda temp: shutil.copyfile(result.path, temp))
     facts = _facts(pilot, result)
-    target = root / "habitat_table.csv"
+    target = root / "habitat_facts.csv"
     existing = pd.read_csv(target, dtype=str, keep_default_na=False) if target.is_file() else pd.DataFrame(
         columns=FACT_COLUMNS,
     )
     if not set(FACT_COLUMNS).issubset(existing):
-        raise ValueError("habitat_table.csv must use the documented ecological fact columns")
+        raise ValueError("habitat_facts.csv must use the documented ecological fact columns")
     # Keep manual facts and any human-verified rows. Replace only machine-reviewed U1 priors.
     old = existing[(existing["source"] != "adaption") | (existing["verified"].str.casefold() == "true")]
     priors = [fact for fact in facts if fact["field"] in ECOLOGY]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -22,7 +22,7 @@ from sklearn.preprocessing import normalize
 
 from .config import ProjectConfig, get_config
 from .logging_utils import get_logger
-from .schema import Modality, Prediction, State, atomic_write, is_noise_label, save_json, validate_manifest
+from .schema import Modality, Prediction, atomic_write, is_noise_label, save_json, validate_manifest
 from .vision import adaption_text_vectors, image_encoder_id, image_truth, load_image_vector, unit
 
 LOG = get_logger(__name__)
@@ -37,11 +37,14 @@ class MediaEmbeddings:
     noise_ids: set[str]
     encoder: str
     noise_source: str
+    biological_fractions: dict[str, float] = field(default_factory=dict)
 
     def subset(self, ids: Sequence[str]) -> MediaEmbeddings:
         """Restrict a cache view to the given IDs without copying feature arrays."""
         return MediaEmbeddings({record_id: self.vectors[record_id] for record_id in ids if record_id in self.vectors},
-                               self.noise_ids.intersection(ids), self.encoder, self.noise_source)
+                               self.noise_ids.intersection(ids), self.encoder, self.noise_source,
+                               {record_id: self.biological_fractions[record_id] for record_id in ids
+                                if record_id in self.biological_fractions})
 
 
 def species_rows(manifest: DataFrame, modality: Modality, split: str) -> DataFrame:
@@ -105,7 +108,8 @@ def load_embeddings(
         record_id: np.stack([np.load(path, allow_pickle=False) for path in group["embedding_path"]])
         for record_id, group in windows.loc[windows["biological"]].groupby("id", sort=False)
     }
-    return MediaEmbeddings(vectors, noise_ids, encoder, "audio_classifier" if noise_head else "audio_rules")
+    return MediaEmbeddings(vectors, noise_ids, encoder, "audio_classifier" if noise_head else "audio_rules",
+                           fractions.to_dict())
 
 
 def fit_pca(vectors: np.ndarray, dimensions: int, seed: int) -> PCA:
@@ -367,47 +371,13 @@ def train_heads(manifest: DataFrame, config: ProjectConfig) -> None:
 
 
 def predict_events(manifest: DataFrame, config: ProjectConfig) -> list[Prediction]:
-    """Use the most confident decisive observation, surfacing modality disagreements."""
-    from .novelty import load_gate
+    """Run adaptive fusion and ecological reweighting on the current manifest."""
+    from .ecology import EcologyPrior
+    from .fusion_events import event_prediction, group_events
+    from .fusion_inputs import collect_observations, reliability_for
 
-    observations = {}
-    for modality in MODALITIES:
-        ids = manifest.loc[manifest["modality"] == modality, "id"].tolist()
-        if not ids or not (config.paths.models / f"{modality}_head.joblib").is_file():
-            continue
-        head = load_head(modality, config)
-        embeddings = load_embeddings(modality, manifest, config, ids=ids, refit_noise=bool(config.holdout_species))
-        probabilities, decisions = load_gate(modality, config).assess(head, embeddings, ids, config)
-        for record_id, decision in decisions.dropna(subset=["state"]).iterrows():
-            row = probabilities.loc[record_id].dropna().sort_values(ascending=False)
-            observations[record_id] = (modality, decision, row)
-
-    predictions = []
-    for event_id, rows in manifest.groupby("event_id", sort=False):
-        available = [observations[record_id] for record_id in rows["id"] if record_id in observations]
-        active = [item for item in available if item[1]["state"] != State.NOISE]
-        known_labels = {item[1]["predicted_class"] for item in active if item[1]["state"] == State.KNOWN}
-        conflict = len(known_labels) > 1 or (bool(known_labels) and any(item[1]["state"] == State.NOVEL for item in active))
-        choice = max(active or available, default=None, key=lambda item: (
-            item[1]["state"] != State.AMBIGUOUS, float(item[2].max()) if not item[2].empty else 0,
-        ))
-        modality = None
-        state, reason, considered, score = State.AMBIGUOUS, "missing_embeddings", [], 0.0
-        if choice is not None:
-            modality, decision, row = choice
-            state, reason = decision["state"], decision["reason_code"]
-            if state != State.NOISE:
-                considered = [{"species": label, "prob": float(prob)} for label, prob in row.head(5).items()]
-                score = float(decision["novelty_score"])
-        if conflict:
-            state, reason = State.AMBIGUOUS, "modality_disagreement"
-        predictions.append(Prediction(
-            event_id=event_id, state=state, species=considered[0]["species"] if state == State.KNOWN else None,
-            confidence=considered[0]["prob"] if considered else 0, top_k=considered, novelty_score=score,
-            cluster_id=-1, modalities_used=[modality] if modality else [],
-            modality_weights={name: float(name == modality) for name in MODALITIES},
-            quality={"audio_snr_db": None, "image_blur": None, "image_occlusion": None},
-            eco_plausibility=1, conflict=conflict, explanation=reason, investigation_priority=score,
-            evidence={"audio_segments": [], "image_boxes": []},
-        ))
-    return predictions
+    observations, heads = collect_observations(manifest, config)
+    reliability = reliability_for(observations, heads, manifest, config)
+    prior = EcologyPrior.load(config)
+    return [event_prediction(event_id, event, reliability, prior, config)
+            for event_id, event in group_events(manifest, observations).items()]

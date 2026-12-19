@@ -1,0 +1,126 @@
+"""Assemble manifest observations into adaptive, ecology-aware event decisions."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from statistics import mean
+
+import pandas as pd
+
+from .config import ProjectConfig
+from .ecology import EcologyPrior, event_context
+from .fusion import MODALITIES, Fused, ModalitySignal, Reliability, combine_modalities, modality_weights, ranked
+from .fusion_inputs import AUDIO_FEATURES, IMAGE_FEATURES, Observation
+from .schema import Evidence, ManifestRow, Modality, Prediction, Quality, State, validate_manifest
+
+
+@dataclass(frozen=True)
+class Event:
+    """One event's media roster and grouped evidence."""
+
+    rows: list[ManifestRow]
+    signals: dict[Modality, ModalitySignal]
+    quality: Quality
+    evidence: dict[Modality, Evidence]
+
+
+def group_events(manifest: pd.DataFrame, observations: Sequence[Observation]) -> dict[str, Event]:
+    """Aggregate within-modality media, keeping one decision for each manifest event."""
+    by_event = defaultdict(list)
+    for row in validate_manifest(manifest):
+        by_event[row.event_id].append(row)
+    by_media = {obs.row.id: obs for obs in observations}
+    events = {}
+    for event, rows in by_event.items():
+        signals, quality, evidence = {}, {}, {}
+        for modality, features in (("audio", AUDIO_FEATURES), ("image", IMAGE_FEATURES)):
+            used = [by_media[row.id] for row in rows if row.modality == modality and row.id in by_media]
+            active = [obs for obs in used if obs.signal.state != State.NOISE and obs.signal.probabilities]
+            for feature in features:
+                values = [getattr(obs.quality, feature) for obs in (active or used)
+                          if getattr(obs.quality, feature) is not None]
+                quality[feature] = mean(values) if values else None
+            if active:
+                labels = {label for obs in active for label in obs.signal.probabilities}
+                combined = {label: mean(obs.signal.probabilities.get(label, 0) for obs in active)
+                            for label in sorted(labels)}
+                states = {obs.signal.state for obs in active}
+                state = (State.NOVEL if State.NOVEL in states else State.KNOWN if State.KNOWN in states
+                         else State.AMBIGUOUS)
+                signals[modality] = ModalitySignal(combined, max(obs.signal.novelty for obs in active), state)
+            elif any(obs.signal.state == State.NOISE for obs in used):
+                signals[modality] = ModalitySignal({}, state=State.NOISE)
+            evidence[modality] = Evidence(
+                audio_segments=[item for obs in active or used for item in obs.evidence.audio_segments],
+                image_boxes=[item for obs in active or used for item in obs.evidence.image_boxes],
+            )
+        events[event] = Event(rows, signals, Quality(**quality), evidence)
+    return events
+
+
+def event_prediction(event_id: str, event: Event, reliability: Reliability, prior: EcologyPrior,
+                     config: ProjectConfig) -> Prediction:
+    """Resolve gated evidence and keep an auditable pre-prior and final posterior."""
+    fused = combine_modalities(event.signals, event.quality, config, reliability)
+    context = event_context(event.rows)
+    final, scores = prior.posterior(fused.probabilities, context)
+    fused_top, final_top = ranked(fused.probabilities), ranked(final)
+    state, species, reason = _decision(event.signals, fused, final_top[0].species if final_top else None, config)
+    used = fused.modalities
+    weights = fused.weights
+    if state == State.NOISE:
+        used = [name for name in MODALITIES if name in event.signals]
+        weights = modality_weights({name: reliability.predict(name, event.quality, config) for name in used})
+    assessment = scores.get(species) if species is not None else prior.assess(None, context)
+    confidence = final[species] if species is not None else final_top[0].prob if final_top else float(state == State.NOISE)
+    details = fused.details
+    if details is not None and details.resolution == "kept_with_penalty":
+        if state == State.KNOWN:
+            confidence *= 1 - config.fusion.conflict_penalty
+        else:
+            details = details.model_copy(update={"resolution": "open_set_abstention"})
+    flags = list(assessment.flags)
+    if species and final_top[0].species != species:
+        flags.append("ecological_prior_disagreed_with_conflict_winner")
+    surprise = bool(species and assessment.measured and confidence >= config.thresholds.known_probability
+                    and assessment.score < config.ecology.surprise_thresh)
+    priority = max(fused.novelty, confidence if surprise else 0)
+    if details:
+        reason += (f" Audio favored {details.audio.species} ({details.audio.prob:.2f}) and image favored "
+                   f"{details.image.species} ({details.image.prob:.2f}). Pooled margin {details.posterior_margin:.2f}.")
+    return Prediction(
+        event_id=event_id, state=state, species=species, confidence=confidence, top_k=final_top,
+        top_k_fused=fused_top, top_k_final=final_top, novelty_score=fused.novelty, cluster_id=-1,
+        modalities_used=used, modality_weights=weights, quality=event.quality, eco_plausibility=assessment.score,
+        ecology_flags=flags, eco_surprise=surprise, conflict=fused.conflict, conflict_details=details,
+        explanation=reason, investigation_priority=priority,
+        evidence=Evidence(audio_segments=event.evidence["audio"].audio_segments if "audio" in used else [],
+                          image_boxes=event.evidence["image"].image_boxes if "image" in used else []),
+    )
+
+
+def _decision(signals: Mapping[Modality, ModalitySignal], fused: Fused, final_label: str | None, config: ProjectConfig
+              ) -> tuple[State, str | None, str]:
+    if final_label is None:
+        if signals and all(signal.state == State.NOISE for signal in signals.values()):
+            return State.NOISE, None, "Available media were flagged as noise."
+        return State.AMBIGUOUS, None, "No usable species scores."
+    if fused.details and fused.details.resolution in ("ambiguous", "separate_subjects"):
+        reason = ("Both modalities support different subjects." if not fused.conflict else
+                  "Confident modality claims disagree and the pooled margin is small.")
+        return State.AMBIGUOUS, None, reason
+    novel = [name for name in fused.modalities if signals[name].state == State.NOVEL]
+    if any(fused.novelty_support[name] >= config.fusion.novelty_veto_relative_reliability for name in novel):
+        return State.NOVEL, None, "A reliable modality exceeded its calibrated novelty threshold."
+    if novel:
+        return State.AMBIGUOUS, None, "A lower-reliability modality raised a novelty concern."
+    winner = ranked(fused.probabilities, 1)[0].species if fused.conflict else final_label
+    supported = {ranked(signals[name].probabilities, 1)[0].species for name in fused.modalities
+                 if signals[name].state == State.KNOWN}
+    if winner not in supported:
+        return State.AMBIGUOUS, None, "The proposed species lacked a known decision from either open-set gate."
+    reason = ("Kept the pooled winner with a confidence penalty." if fused.conflict else
+              "Known species supported by the open-set gate and adaptive fusion.")
+    return State.KNOWN, winner, reason

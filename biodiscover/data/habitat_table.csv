@@ -1,1 +1,13 @@
-species,field,value,source,source_url,verified,weight,dataset_id,run_id
+demo_species,habitats,altitude_min_m,altitude_max_m,active_seasons,nocturnal,notes
+demo-crow,shola forest,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-ground-bird,scrub,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-large-bird,grassland,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-woodland-bird,shola forest,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-forest-edge,shola forest|plantation,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-grassland-edge,grassland|plantation,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-riparian,riparian,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-scrub,scrub,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-montane-forest,shola forest,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-meadow,grassland,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-understory,shola forest,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.
+demo-shrub-edge,scrub|plantation,300,2700,winter|pre-monsoon|monsoon|post-monsoon,,Illustrative Nilgiris demo template. Verify species ranges and diel activity before field use.

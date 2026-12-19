@@ -84,6 +84,22 @@ Vision reads image rows from `data/manifest.parquet`. The default model is OpenC
 
 Use `python -m src.vision --quality-only` and `python -m src.evaluate --vision --quality-only --degradation` for pixel measurements before weights are available. The evaluator writes image metrics to `outputs/metrics.json`, labels fixture results, and saves `outputs/figures/image_quality_examples.png`. Degradation reports sharpness and visibility on a fixed held-out sample, using the clean manifest's Laplacian distribution as the percentile reference.
 
+## Adaptive fusion and ecology
+
+```bash
+python -m src.evaluate --fusion
+python -m src.evaluate --fusion --fixture-scores
+python scripts/make_habitat_table.py --output data/habitat_table_template.csv
+```
+
+Adaptive fusion fits a sigmoid reliability for each modality using its validation-only quality features and whether the calibrated head's top label was correct. The validation augmentations use disjoint modality dropout, audio white noise, and image blur, occlusion and dimming. When validation support is too small or correctness has one outcome, the logs identify the configured quality-weighted fallback. The present reliabilities sum to one after normalization. The class posterior is normalized weighted log pooling, with a uniform evidence term for labels outside an individual head's taxonomy.
+
+Fused novelty is the maximum of each modality's novelty score multiplied by its reliability relative to the strongest available modality. A reliable novel observation can veto a known decision. Confident conflicting claims for the same subject abstain at small posterior margins and reduce winner confidence at large margins. Confident claims from disjoint taxonomies are treated as separate subjects and retained in the record.
+
+The ecological prior multiplies the pooled posterior by `(floor + (1 - floor) * plausibility) ** alpha` before normalization. The prediction records both rankings, ecological flags and surprise. Missing context is neutral and omitted from the plausibility average. The checked-in habitat profiles are illustrative Nilgiris defaults for the synthetic classes. Editable preferences are in `data/habitat_table.csv`. Adaption's unverified suggestions are published separately and any receipt-backed support is capped at 5%.
+
+The ablation uses the same paired, labeled known test events for every row. The dropout run draws disjoint audio and image removal groups. `outputs/metrics.json` labels simulated scores and contains the ablation, dropout metrics and conflict examples. `outputs/diversity_report.json` contains observed counts, richness, Shannon diversity and site-level species co-occurrence. Fixture output describes the simulation.
+
 ## Audio and background separation
 
 ```bash

@@ -13,7 +13,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import audio, classify, cluster, evaluate, explain, noise, stub as fixtures, vision
+from . import audio, classify, cluster, ecology, evaluate, explain, noise, stub as fixtures, vision
 from .adaption_stage import AdaptionStage
 from .adaption_knowledge import run_species_knowledge
 from .config import ProjectConfig, get_config
@@ -123,6 +123,7 @@ def stage_predict(config: ProjectConfig, stub: bool) -> Path:
         raise ValueError("Predictions must cover every manifest event exactly once")
     path = _output(config, "stages/predictions.raw.json")
     _save_stage_predictions(path, predictions, stub)
+    ecology.diversity_report(predictions, manifest, config=config, fixture=stub or None)
     return path
 
 
@@ -168,7 +169,8 @@ def stage_evaluate(config: ProjectConfig, stub: bool) -> Path:
     path = _output(config, "metrics.json")
     if not stub and path.is_file():
         previous = json.loads(path.read_text(encoding="utf-8"))
-        diagnostics = ("audio_noise", "audio_degradation", "image_empty", "image_degradation", "species_open_set")
+        diagnostics = ("audio_noise", "audio_degradation", "image_empty", "image_degradation", "species_open_set",
+                       "fusion_ecology", "fusion_ecology_fixture")
         metrics.update({key: previous[key] for key in diagnostics if key in previous})
     save_json(path, {**metrics, "stub": stub})
     config.paths.figures.mkdir(parents=True, exist_ok=True)
