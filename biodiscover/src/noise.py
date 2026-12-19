@@ -50,6 +50,13 @@ class NoiseHead:
         save_json(path, {"encoder": self.encoder, "center": self.center.tolist(), "scale": self.scale.tolist(),
                          "coefficient": self.coefficient.tolist(), "intercept": self.intercept})
 
+    @classmethod
+    def load(cls, path: Path) -> NoiseHead:
+        """Load previously calibrated parameters for the same embedding encoder."""
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return cls(data["encoder"], np.asarray(data["center"]), np.asarray(data["scale"]),
+                   np.asarray(data["coefficient"]), float(data["intercept"]))
+
 
 def _target(row: ManifestRow) -> int | None:
     source = row.source_dataset.casefold()
@@ -71,6 +78,7 @@ def _vectors(windows: pd.DataFrame) -> np.ndarray:
 
 def fit_noise_classifier(
     windows: pd.DataFrame, rows: Sequence[ManifestRow], config: ProjectConfig,
+    *, evaluate: bool = True,
 ) -> tuple[NoiseHead | None, dict[str, Any]]:
     """Fit on train source groups while protecting the manifest's held-out source groups."""
     labels = {row.id: _target(row) for row in rows}
@@ -102,6 +110,8 @@ def fit_noise_classifier(
     classifier = LogisticRegression(random_state=config.seed, max_iter=500)
     classifier.fit(scaler.transform(vectors), targets, sample_weight=weights)
     head = NoiseHead(next(iter(encoders)), scaler.mean_, scaler.scale_, classifier.coef_[0], float(classifier.intercept_[0]))
+    if not evaluate:
+        return head, {}
     report = binary_noise_metrics(test["target"].tolist(), (head.predict(_vectors(test)) >= 0.5).astype(int).tolist()
                                   if not test.empty else [])
     report.update(training_sources=int(train["group"].nunique()), test_sources=int(test["group"].nunique()),
@@ -119,6 +129,19 @@ def rule_flags(row: Mapping, config: ProjectConfig) -> list[str]:
     if row["snr_db"] < settings.snr_floor_db:
         flags.append("low_quality")
     return flags
+
+
+def biological_windows(windows: pd.DataFrame, head: NoiseHead | None, config: ProjectConfig) -> pd.Series:
+    """Select biological or overlap windows, falling back to signal rules without a noise head."""
+    if head is not None:
+        if set(windows["encoder"]) != {head.encoder}:
+            raise ValueError("Noise head encoder differs from cached window encoder")
+        return pd.Series(head.predict(_vectors(windows)) >= 0.5, index=windows.index)
+    return pd.Series(
+        [row["silence_ratio"] < 1 and "possible_wind_or_rain" not in rule_flags(row, config)
+         for row in windows.to_dict("records")],
+        index=windows.index, dtype=bool,
+    )
 
 
 def predict_noise(

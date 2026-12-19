@@ -5,16 +5,18 @@ import json
 import os
 from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+import pandas as pd
 import pyarrow.parquet as pq
 from PIL import Image
 from pandas import DataFrame
-from sklearn.metrics import confusion_matrix, precision_recall_fscore_support, roc_auc_score
+from sklearn.metrics import confusion_matrix, f1_score, precision_recall_fscore_support, roc_auc_score, roc_curve
 from filelock import FileLock
 
-from .classify import fit_image_head, training_image_vectors
+from .classify import (MODALITIES, MediaEmbeddings, SpeciesHead, fit_image_head, load_embeddings, load_head,
+                       species_rows, training_image_vectors)
 from .config import ROOT, ProjectConfig, get_config
 from .logging_utils import configure_logging, get_logger
 from .schema import ClusterRecord, ManifestRow, Prediction, State, atomic_write, is_noise_label, save_json
@@ -22,6 +24,9 @@ from .vision import (adaption_text_vectors, degrade_image, encode_images, image_
                      image_occlusion, image_truth, load_image_vector, load_image_views, manifest_images,
                      measure_image_quality, unit)
 from .vision_signal import blur_score, image_views, load_image, pixel_quality
+
+if TYPE_CHECKING:
+    from .novelty import OpenSetGate
 
 LOG = get_logger(__name__)
 METRICS = ("few_shot_accuracy", "heldout_novelty_auroc")
@@ -50,6 +55,112 @@ def save_audio_evaluation(config: ProjectConfig, noise: dict, degradation: dict 
     """Merge the audio benchmark into the existing evaluation artifact."""
     extra = {"audio_degradation": degradation} if degradation is not None else {}
     _merge_metrics(config, {"audio_noise": noise, **extra})
+
+
+def novelty_ranking_metrics(truth: np.ndarray, scores: np.ndarray) -> dict:
+    """Measure empirical ROC and best observed recall at or below 5% FPR."""
+    valid = np.isfinite(scores)
+    truth, scores = truth[valid], scores[valid]
+    report = {"auroc": None, "recall_at_5pct_fpr": None, "roc_fpr": None, "roc_threshold": None,
+              "scored_known": int((~truth).sum()), "scored_heldout": int(truth.sum())}
+    if np.unique(truth).size < 2:
+        return report
+    fpr, recall, thresholds = roc_curve(truth, scores, drop_intermediate=False)
+    candidates = np.flatnonzero(fpr <= 0.05)
+    index = candidates[np.argmax(recall[candidates])]
+    report.update(auroc=float(roc_auc_score(truth, scores)), recall_at_5pct_fpr=float(recall[index]),
+                  roc_fpr=float(fpr[index]), roc_threshold=float(thresholds[index]) if np.isfinite(thresholds[index]) else None)
+    return report
+
+
+def open_set_metrics(
+    labels: pd.Series, probabilities: DataFrame, adaptive: DataFrame, baseline: DataFrame,
+    heldout_species: set[str],
+) -> dict:
+    """Measure known-species recognition and compare matched open-set decisions."""
+    known = labels.isin(probabilities.columns).to_numpy()
+    unknown = labels.isin(heldout_species).to_numpy()
+    available = probabilities.notna().all(axis=1).to_numpy()
+    predicted = np.full(len(labels), "", dtype=object)
+    predicted[available] = probabilities.loc[available].idxmax(axis=1).to_numpy()
+    truth = labels.to_numpy()
+    tested = known | unknown
+    metrics = novelty_ranking_metrics(unknown[tested], adaptive["novelty_score"].to_numpy()[tested])
+    comparison = {}
+    for name, decisions in (("adaptive", adaptive), ("global", baseline)):
+        novel = decisions["state"].eq(State.NOVEL).to_numpy()
+        retained = decisions["state"].eq(State.KNOWN).to_numpy()
+        comparison[name] = {
+            "known_false_positive_rate": float(novel[known].mean()) if known.any() else None,
+            "heldout_novel_recall": float(novel[unknown].mean()) if unknown.any() else None,
+            "known_correct_accept_rate": float((retained & (predicted == truth))[known].mean()) if known.any() else None,
+            "known_ambiguous_rate": float(decisions["state"].eq(State.AMBIGUOUS).to_numpy()[known].mean())
+            if known.any() else None,
+        }
+    return {
+        "known_top1_accuracy": float((predicted[known] == truth[known]).mean()) if known.any() else None,
+        "known_macro_f1": float(f1_score(truth[known], predicted[known], labels=np.unique(truth[known]),
+                                         average="macro", zero_division=0)) if known.any() else None,
+        "known_test_samples": int(known.sum()), "heldout_test_samples": int(unknown.sum()),
+        "known_with_probabilities": int((known & available).sum()),
+        "heldout_with_probabilities": int((unknown & available).sum()),
+        "test_noise_gated": int((tested & adaptive["state"].eq(State.NOISE).to_numpy()).sum()),
+        "test_without_decision": int((tested & adaptive["state"].isna().to_numpy()).sum()),
+        "gate_comparison": comparison, **metrics,
+    }
+
+
+def print_open_set_report(title: str, calibration: dict, metrics: dict) -> None:
+    """Print comparable sample counts, calibration, closed-set and open-set metrics."""
+    def fmt(value: float | None) -> str:
+        return "n/a" if value is None else f"{value:.4f}"
+
+    print(f"\n{title}")
+    print(f"  Validation ECE {fmt(calibration['ece_before'])} before, {fmt(calibration['ece_after'])} after "
+          f"(n={calibration['validation_samples']})")
+    print(f"  Known test top-1 {fmt(metrics['known_top1_accuracy'])} | macro-F1 {fmt(metrics['known_macro_f1'])} "
+          f"(n={metrics['known_test_samples']}, scored={metrics['known_with_probabilities']})")
+    print(f"  Novelty AUROC {fmt(metrics['auroc'])} | recall@5%FPR {fmt(metrics['recall_at_5pct_fpr'])} "
+          f"(observed FPR {fmt(metrics['roc_fpr'])}, "
+          f"scored known/held-out {metrics['scored_known']}/{metrics['scored_heldout']})")
+    print("  Gate       Known FPR  Held-out recall  Known correct accept  Known ambiguous")
+    for name, scores in metrics["gate_comparison"].items():
+        print(f"  {name:<10} {fmt(scores['known_false_positive_rate']):>9}  {fmt(scores['heldout_novel_recall']):>15}  "
+              f"{fmt(scores['known_correct_accept_rate']):>20}  {fmt(scores['known_ambiguous_rate']):>15}")
+
+
+def evaluate_species_head(
+    head: SpeciesHead, gate: "OpenSetGate", embeddings: MediaEmbeddings, test: DataFrame, config: ProjectConfig,
+) -> tuple[dict, DataFrame]:
+    """Evaluate both gates on one fixed test roster and one set of novelty scores."""
+    ids = test["id"].tolist()
+    probabilities, adaptive = gate.assess(head, embeddings, ids, config)
+    baseline = gate.decisions(probabilities, adaptive, embeddings.noise_ids, config, adaptive=False)
+    labels = test.set_index("id")["label"]
+    metrics = open_set_metrics(labels, probabilities, adaptive, baseline, set(config.holdout_species))
+    return metrics, adaptive
+
+
+def run_open_set_evaluation(config: ProjectConfig) -> dict:
+    """Evaluate the persisted heads and gates on the configured test split."""
+    from .novelty import load_gate
+
+    manifest = pd.read_parquet(config.paths.manifest)
+    report = {}
+    for modality in MODALITIES:
+        test = species_rows(manifest, modality, "test")
+        if test.empty or not (config.paths.models / f"{modality}_head.joblib").is_file():
+            continue
+        head, gate = load_head(modality, config), load_gate(modality, config)
+        embeddings = load_embeddings(modality, manifest, config, ids=test["id"].tolist(),
+                                     refit_noise=bool(config.holdout_species))
+        metrics, _ = evaluate_species_head(head, gate, embeddings, test, config)
+        print_open_set_report(modality, head.calibration, metrics)
+        report[modality] = {**metrics, "calibration": head.calibration, "noise_source": embeddings.noise_source}
+    if not report:
+        raise ValueError("No trained species head with labeled test data. Run the train stage first.")
+    _merge_metrics(config, {"species_open_set": report})
+    return report
 
 
 def _merge_metrics(config: ProjectConfig, updates: dict) -> None:
@@ -312,6 +423,7 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--adaption-effect", action="store_true")
     mode.add_argument("--vision", action="store_true")
+    mode.add_argument("--open-set", action="store_true")
     parser.add_argument("--degradation", action="store_true")
     parser.add_argument("--quality-only", action="store_true")
     parser.add_argument("--no-adaption", action="store_true")
@@ -323,6 +435,9 @@ def main() -> None:
         return
     if args.degradation or args.quality_only:
         parser.error("--degradation and --quality-only require --vision")
+    if args.open_set:
+        run_open_set_evaluation(config)
+        return
     if args.no_adaption:
         config = config.model_copy(update={"adaption": config.adaption.model_copy(update={"enabled": False})})
     if config.paths.manifest.is_file():

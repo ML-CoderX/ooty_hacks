@@ -37,6 +37,11 @@ class Paths(Contract):
         return self.cache / "heads"
 
     @property
+    def models(self) -> Path:
+        """Return the calibrated species and open-set artifact directory."""
+        return self.cache / "models"
+
+    @property
     def figures(self) -> Path:
         """Return the evaluation figures directory."""
         return self.outputs / "figures"
@@ -113,6 +118,34 @@ class VisionSettings(Contract):
     tile_logit_scale: PositiveFloat = 20
 
 
+class ClassificationSettings(Contract):
+    """Species head, preprocessing and recording pooling controls."""
+
+    pca_dims: Annotated[int, Field(ge=0)] = 128
+    c: PositiveFloat = 1.0
+    use_mlp: bool = False
+    mlp_hidden_units: PositiveInt = 64
+    audio_max_weight: Probability = 0.5
+    ece_bins: PositiveInt = 10
+
+
+class NoveltySettings(Contract):
+    """Embedding distances, ensemble weights and ambiguity controls."""
+
+    pca_dims: PositiveInt = 128
+    k: PositiveInt = 10
+    weights: tuple[Probability, Probability, Probability] = (0.40, 0.40, 0.20)
+    borderline_margin: Probability = 0.05
+    probability_margin: Probability = 0.10
+
+    @model_validator(mode="after")
+    def check_weights(self) -> NoveltySettings:
+        """Require at least one active score."""
+        if sum(self.weights) == 0:
+            raise ValueError("At least one novelty weight must be positive")
+        return self
+
+
 class ModalityDropout(Contract):
     """Per-modality dropout probabilities for future training."""
 
@@ -143,6 +176,9 @@ class ProjectConfig(Contract):
     vision: VisionSettings
     modality_dropout: ModalityDropout
     holdout_species: list[Nonempty] = Field(default_factory=list)
+    target_tpr: Annotated[float, Field(gt=0, le=1)] = 0.95
+    classification: ClassificationSettings = Field(default_factory=ClassificationSettings)
+    novelty: NoveltySettings = Field(default_factory=NoveltySettings)
     adaption: AdaptionSettings = Field(default_factory=AdaptionSettings)
 
 

@@ -99,3 +99,21 @@ Audio is read from the manifest at 32 kHz mono. Fixed-hop windows carry their or
 The binary classifier trains on real labeled BirdCLEF and allowlisted ESC-50 windows. It preserves the manifest test split and excludes train files that share a held-out source. Window probabilities and rule flags are stored in `cache/quality/audio_noise.parquet`, and recording fractions and segments appear in `outputs/audio_evidence.json`. Low SNR raises a quality flag. Overlap is a hypothesis from concurrent mel-band onsets or from distinct species scores supplied by a downstream head. The held-out metrics and white-noise degradation results are written through `src/evaluate.py`.
 
 `python -m src.audio --quality-only` and `python -m src.noise --quality-only` can run signal diagnostics without checkpoints. Fixture diagnostics label themselves as such. The classifier report requires real labeled source data and pretrained vectors.
+
+## Known species and held-out novelty benchmark
+
+Run from `biodiscover/` after preparing the demo media and generating encoder caches.
+
+```bash
+python -m src.ingest.build --dataset demo --require-real
+python -m src.pipeline --stage embed
+python -m src.pipeline --stage train --no-adaption
+python -m src.evaluate --open-set
+python scripts/holdout_experiment.py
+```
+
+Each modality fits a species classifier on the train split and a temperature on known validation records. Configure PCA, logistic regularization, the optional MLP and audio max pooling under `classification`. Audio probabilities pool biological windows and are renormalized per recording. A recording with no biological windows has no species probability. The novelty model fits a separate train-only PCA on images and recording representatives. It combines nearest-class Mahalanobis distance, cosine kNN distance and calibrated softmax uncertainty using `novelty.weights`.
+
+The thresholds in `cache/models/thresholds.json` are fitted on validation scores grouped by true species. At inference the predicted species selects its threshold. Under ten scored validation examples, the class uses the pooled cutoff and is marked `low_support`. The noise and ambiguity checks also affect how many validation records receive a known decision.
+
+The benchmark uses three seeded pairs of species by default. Set exactly two names in `holdout_species` to run one fixed pair. The script excludes those species and their events from fitting, selects novelty settings using only the remaining training and validation data, then evaluates on the original test split. It writes `outputs/holdout_results.json` and `outputs/figures/novelty_histogram.png`. The empirical recall at 5% FPR uses the test ROC on scoreable records and reports their counts. The adaptive and global comparison uses the same test roster and the thresholds fitted on validation. Synthetic fixtures are labeled in the output.

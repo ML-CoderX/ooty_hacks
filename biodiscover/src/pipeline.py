@@ -103,7 +103,7 @@ def stage_train(config: ProjectConfig, stub: bool) -> Path:
     if stub:
         return fixtures.train_fixture(manifest, config)
     classify.train_heads(manifest, config)
-    return config.paths.heads
+    return config.paths.models
 
 
 def _save_stage_predictions(path: Path, predictions: list[Prediction], stub: bool) -> None:
@@ -168,7 +168,7 @@ def stage_evaluate(config: ProjectConfig, stub: bool) -> Path:
     path = _output(config, "metrics.json")
     if not stub and path.is_file():
         previous = json.loads(path.read_text(encoding="utf-8"))
-        diagnostics = ("audio_noise", "audio_degradation", "image_empty", "image_degradation")
+        diagnostics = ("audio_noise", "audio_degradation", "image_empty", "image_degradation", "species_open_set")
         metrics.update({key: previous[key] for key in diagnostics if key in previous})
     save_json(path, {**metrics, "stub": stub})
     config.paths.figures.mkdir(parents=True, exist_ok=True)

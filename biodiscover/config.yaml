@@ -1,5 +1,19 @@
 seed: 42
 holdout_species: []
+target_tpr: 0.95
+classification:
+  pca_dims: 128  # 0 disables PCA for the species head
+  c: 1.0
+  use_mlp: false
+  mlp_hidden_units: 64
+  audio_max_weight: 0.50
+  ece_bins: 10
+novelty:
+  pca_dims: 128
+  k: 10
+  weights: [0.40, 0.40, 0.20]  # Mahalanobis, kNN, 1 - max probability
+  borderline_margin: 0.05
+  probability_margin: 0.10
 adaption:
   enabled: true
   max_credits: 1.0
