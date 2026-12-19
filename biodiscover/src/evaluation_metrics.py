@@ -15,6 +15,8 @@ SECTIONS = (
 )
 STATES = ["known", "novel", "noise", "ambiguous"]
 ARMS = ("audio_only", "image_only", "fused_equal", "fused_adaptive", "fused_ecological_prior")
+DROPOUT_PERCENTAGES = (0, 15, 30, 50)
+NOVELTY_FPR = 0.05
 LEVELS = {"audio_snr": ("clean", "20", "10", "5"), "image_blur": ("clean", "1", "2", "3"),
           "image_occlusion": ("clean", "1", "2", "3")}
 
@@ -70,7 +72,7 @@ def rank_novelty(labels: list[bool], scores: list[float]) -> tuple[dict, dict]:
     if len(set(labels)) < 2:
         return empty, {}
     false_positive, true_positive, thresholds = roc_curve(labels, scores, drop_intermediate=False)
-    allowed = np.flatnonzero(false_positive <= 0.05)
+    allowed = np.flatnonzero(false_positive <= NOVELTY_FPR)
     best = allowed[np.argmax(true_positive[allowed])]
     called = np.asarray(scores) >= thresholds[best]
     precision = float(np.asarray(labels)[called].mean()) if called.any() else None

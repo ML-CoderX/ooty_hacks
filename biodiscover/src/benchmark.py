@@ -18,7 +18,7 @@ from threadpoolctl import threadpool_limits
 from .classify import MODALITIES, MediaEmbeddings, load_embeddings
 from .config import ProjectConfig
 from .ecology import EcologyPrior, event_context
-from .evaluation_metrics import (ARMS, LEVELS, SECTIONS, STATES, Sample, aggregate, calibration, rank_novelty,
+from .evaluation_metrics import (ARMS, DROPOUT_PERCENTAGES, LEVELS, NOVELTY_FPR, SECTIONS, STATES, Sample, aggregate, calibration, rank_novelty,
                                  rate, sample, score_classes, score_noise, score_truth, selective)
 from .explain import explain_all
 from .explain_text import render_explanation
@@ -26,6 +26,7 @@ from .fusion import Reliability, combine_modalities, fit_reliability
 from .fusion_events import event_prediction, group_events
 from .fusion_inputs import collect_observations, validation_examples
 from .logging_utils import get_logger
+from .readme_evidence import collect_readme_evidence
 from .schema import Prediction, State, validate_manifest
 from .vision import image_truth
 
@@ -231,7 +232,7 @@ def _score_fold(fold: Fold) -> tuple[dict, dict]:
                           "four_state_confusion_matrix": sample(score_truth(truth, policy_states), len(policy_states))}
     states = {event: item.state.value for event, item in records.items()}
     validation = sorted(fold.validation_known)
-    cut = validation[int(np.ceil(0.95 * len(validation))) - 1] if validation else None
+    cut = validation[int(np.ceil((1 - NOVELTY_FPR) * len(validation))) - 1] if validation else None
     point = {"validation_cutoff": sample(cut, len(validation), "val")}
     called = {event for event in reference if cut is not None and event in records and records[event].top_k
               and records[event].novelty_score > cut}
@@ -269,7 +270,7 @@ def _score_fold(fold: Fold) -> tuple[dict, dict]:
     ordered = np.random.default_rng(config.seed).permutation(len(paired)).tolist()
     dropout = {}
     for modality in MODALITIES:
-        for percent in (0, 15, 30, 50):
+        for percent in DROPOUT_PERCENTAGES:
             dropped = set(ordered[:round(percent * len(paired) / 100)])
             rerun = []
             for index, (_, event, label) in enumerate(paired):
@@ -420,6 +421,24 @@ def _failures(inputs: Path, config: ProjectConfig, folds: list[Fold], manifest: 
     return result
 
 
+def _adaption_diagnostic(inputs: Path, manifest: pd.DataFrame, fixture: bool) -> dict:
+    """Use only the provider ablation produced for the report's manifest."""
+    diagnostic = _read(inputs / "diagnostics.json")
+    same_manifest = bool(manifest.attrs.get("sha256")) and (
+        diagnostic.get("adaption_effect_manifest_sha256") == manifest.attrs.get("sha256"))
+    effect = diagnostic.get("adaption_effect", {}) if same_manifest and not fixture else {}
+    support = effect.get("support", {})
+    return {
+        "status": effect.get("status", "unmeasured"),
+        "reason": effect.get("reason") or (None if effect else "synthetic_manifest" if fixture else "no_matching_ablation"),
+        **{arm: {
+            "few_shot_accuracy": sample(effect.get(arm, {}).get("few_shot_accuracy"), support.get("few_shot_test_events", 0)),
+            "heldout_novelty_auroc": sample(effect.get(arm, {}).get("heldout_novelty_auroc"),
+                                           support.get("known_test_events", 0) + support.get("heldout_test_events", 0)),
+        } for arm in ("without_adaption", "with_adaption")},
+    }
+
+
 def collect_report(
     config: ProjectConfig, inputs: Path, *, fast: bool, stub: bool,
 ) -> tuple[dict, list[dict], float]:
@@ -480,6 +499,9 @@ def collect_report(
     adaptation_note = metrics["adaptation"].pop("source")
     metrics["adaptation"] = aggregate([metrics["adaptation"]], config.seed, scored_at)
     metrics["adaptation"]["source"] = adaptation_note
+    adaption = _adaption_diagnostic(inputs, manifest, fixture or stub)
+    status_info = {name: adaption.pop(name) for name in ("status", "reason")}
+    metrics["adaptation"]["adaption_effect"] = {**status_info, **aggregate([adaption], config.seed, scored_at)}
     runtime = _read(inputs / "stage_runtime.json") if not stub else {}
     if runtime.get("manifest_sha256") != manifest.attrs.get("sha256"):
         runtime = {}
@@ -508,5 +530,6 @@ def collect_report(
                                             sum(len(fold.predictions) for fold in folds), "test"),
         }], config.seed, scored_at),
         "reproducibility_scope": "Independent same-seed holdout refits and scoring on the same manifest and frozen encoder caches",
+        "readme_evidence": collect_readme_evidence(inputs, config.paths.manifest),
     }
     return {key: metrics[key] for key in SECTIONS}, list(plots), perf_counter() - start

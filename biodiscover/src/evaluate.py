@@ -1,6 +1,7 @@
 """Publish the Biodiscover grading report and expose diagnostic scoring helpers."""
 
 import argparse
+import hashlib
 import json
 import os
 from collections import defaultdict
@@ -686,7 +687,9 @@ def main(*, default_outputs: Path | None = None) -> None:
                   else adaption_effect(table.to_pandas(), config))
     else:
         effect = empty_effect("missing_manifest")
-    _merge_metrics(config, {"adaption_effect": effect})
+    manifest_digest = (hashlib.sha256(config.paths.manifest.read_bytes()).hexdigest()
+                       if config.paths.manifest.is_file() else None)
+    _merge_metrics(config, {"adaption_effect": effect, "adaption_effect_manifest_sha256": manifest_digest})
     LOG.info("Adaption ablation %s", json.dumps(effect, sort_keys=True))
 
 

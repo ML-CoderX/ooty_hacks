@@ -10,7 +10,7 @@ from time import perf_counter
 import numpy as np
 from PIL import Image
 
-from .evaluation_metrics import ARMS, LEVELS, SECTIONS, STATES, score_classes
+from .evaluation_metrics import ARMS, DROPOUT_PERCENTAGES, LEVELS, NOVELTY_FPR, SECTIONS, STATES, score_classes
 from .schema import atomic_write, save_json
 
 FIGURES = (
@@ -102,7 +102,7 @@ def _draw_figures(metrics: dict, plots: list[dict], folder: Path) -> None:
         if draw["roc"]:
             axis.step(draw["roc"]["fpr"], draw["roc"]["tpr"], where="post", label=f"Draw {i}")
     axis.plot([0, 1], [0, 1], color="#9eabb5", linewidth=1, linestyle=":")
-    axis.axvline(0.05, color="#56687a", linewidth=1, linestyle="--")
+    axis.axvline(NOVELTY_FPR, color="#56687a", linewidth=1, linestyle="--")
     if any(draw["roc"] for draw in plots):
         axis.legend(loc="lower right")
     else:
@@ -124,7 +124,7 @@ def _draw_figures(metrics: dict, plots: list[dict], folder: Path) -> None:
     save("ablation_bar", figure)
 
     figure, axis = plt.subplots(figsize=(6, 4), layout="constrained")
-    percentages = (0, 15, 30, 50)
+    percentages = DROPOUT_PERCENTAGES
     for name, color in zip(("audio", "image"), COLORS):
         values = [_value(metrics["multimodal_integration"]["dropout"][f"drop_{name}_{percent}"], "top_1")
                   for percent in percentages]
@@ -255,7 +255,7 @@ def validate_report(outputs: Path) -> dict:
            ("auroc", "aupr", "recall_at_5pct_fpr", "precision_at_5pct_fpr", "four_state_confusion_matrix")]
         + [f"multimodal_integration.ablations.{arm}.top_1" for arm in ARMS]
         + [f"multimodal_integration.dropout.drop_{modality}_{percent}.top_1"
-           for modality in ("audio", "image") for percent in (0, 15, 30, 50)]
+           for modality in ("audio", "image") for percent in DROPOUT_PERCENTAGES]
         + [f"noise_and_uncertainty.degradation.{kind}.{level}.macro_f1"
            for kind, levels in LEVELS.items() for level in levels]
         + ["noise_and_uncertainty.ece", "noise_and_uncertainty.confidence_error_auroc",
