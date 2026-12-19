@@ -67,12 +67,34 @@ class AudioSettings(Contract):
     model_sample_rate_hz: PositiveInt
     window_seconds: PositiveFloat
     hop_seconds: PositiveFloat
+    batch_size: PositiveInt = 8
+    panns_checkpoint: Path | None = None
+    ast_checkpoint: str = "MIT/ast-finetuned-audioset-10-10-0.4593"
+    fallback_to_ast: bool = True
+    snr_floor_db: float = 5
+    noise_flatness_min: Probability = 0.40
+    noise_low_frequency_min: Probability = 0.12
+    noise_low_frequency_hz: PositiveInt = 1200
+    silence_rms: PositiveFloat = 0.002
+    noise_floor_percentile: Annotated[float, Field(gt=0, lt=50)] = 20
+    noise_floor_seconds: PositiveFloat = 0.8
+    species_overlap_probability: Probability = 0.60
+    overlap_tolerance_seconds: PositiveFloat = 0.08
+    overlap_bands_hz: list[tuple[PositiveFloat, PositiveFloat]] = Field(
+        default_factory=lambda: [(180, 1200), (1200, 3500), (3500, 10000)], min_length=2,
+    )
 
     @model_validator(mode="after")
     def check_hop(self) -> AudioSettings:
         """Keep adjoining audio windows contiguous or overlapping."""
         if self.hop_seconds > self.window_seconds:
             raise ValueError("hop_seconds must not exceed window_seconds")
+        if self.model_sample_rate_hz != 32000:
+            raise ValueError("Audio windows must be sampled at 32 kHz")
+        if any(lo >= hi or hi > self.model_sample_rate_hz / 2 for lo, hi in self.overlap_bands_hz):
+            raise ValueError("Overlap bands must be ordered and within Nyquist")
+        if any(first[1] > second[0] for first, second in zip(self.overlap_bands_hz, self.overlap_bands_hz[1:])):
+            raise ValueError("Overlap bands must be disjoint and in ascending order")
         return self
 
 

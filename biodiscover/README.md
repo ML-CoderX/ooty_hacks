@@ -67,3 +67,19 @@ After a genuine export, preserve the Parquet and receipt files under `data/adapt
 Build a real-data manifest and use `python -m src.vision` to populate the shared OpenCLIP image cache. Run `python -m src.evaluate --adaption-effect` to compare the same image prototypes and test events with and without Adaption descriptions. The evaluator reports few-shot accuracy for classes with at most five train images and novelty AUROC on held-out species. It excludes the synthetic acceptance fixture and reports null for unsupported measurements.
 
 Image class promotion uses separate reviewed events for the centroid and novelty radius, then queues a provider profile in the background. `python -m src.adapt --process-adaption-queue` resumes unfinished profiles. Downloaded profiles are attached as unverified. The dashboard shows run receipts, the review queue, and the ablation.
+
+## Audio and background separation
+
+```bash
+python -m src.audio
+python -m src.noise --degradation
+python scripts/make_spectrograms.py --limit 20
+```
+
+Audio is read from the manifest at 32 kHz mono. Fixed-hop windows carry their original time bounds. Repeat padding is used for the model, while quality and onset estimates use the observed samples. `cache/quality/audio.parquet` contains recording and window measurements with corruption and low-quality flags. SNR compares energy above the rolling band-energy percentile with that percentile floor. Sustained sounds and noise without quiet intervals can give the estimator little separation.
+
+`models.audio` selects `panns-cnn14` or `ast-audioset`. PANNs caches its 2048-dimensional vectors and 527 AudioSet probabilities. AST uses mean-pooled spectrogram tokens and resamples model input to 16 kHz internally. If PANNs cannot initialize, the audio stage attempts AST and retains one encoder per run. Set `audio.panns_checkpoint` or `audio.ast_checkpoint` to reuse a downloaded checkpoint. A warm run reports the recording cache hit rate. [PANNs inference](https://github.com/qiuqiangkong/panns_inference) · [AST checkpoint](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593)
+
+The binary classifier trains on real labeled BirdCLEF and allowlisted ESC-50 windows. It preserves the manifest test split and excludes train files that share a held-out source. Window probabilities and rule flags are stored in `cache/quality/audio_noise.parquet`, and recording fractions and segments appear in `outputs/audio_evidence.json`. Low SNR raises a quality flag. Overlap is a hypothesis from concurrent mel-band onsets or from distinct species scores supplied by a downstream head. The held-out metrics and white-noise degradation results are written through `src/evaluate.py`.
+
+`python -m src.audio --quality-only` and `python -m src.noise --quality-only` can run signal diagnostics without checkpoints. Fixture diagnostics label themselves as such. The classifier report requires real labeled source data and pretrained vectors.

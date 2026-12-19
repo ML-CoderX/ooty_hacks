@@ -27,6 +27,16 @@ audio:
   model_sample_rate_hz: 32000
   window_seconds: 5.0
   hop_seconds: 2.5
+  batch_size: 8
+  snr_floor_db: 5
+  noise_flatness_min: 0.40
+  noise_low_frequency_min: 0.12
+  noise_low_frequency_hz: 1200
+  noise_floor_percentile: 20
+  noise_floor_seconds: 0.8
+  species_overlap_probability: 0.60
+  overlap_tolerance_seconds: 0.08
+  overlap_bands_hz: [[180, 1200], [1200, 3500], [3500, 10000]]
 vision:
   image_size_px: 224
 modality_dropout:

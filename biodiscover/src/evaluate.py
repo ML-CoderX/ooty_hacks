@@ -8,7 +8,8 @@ from typing import Any
 import numpy as np
 import pyarrow.parquet as pq
 from pandas import DataFrame
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import confusion_matrix, precision_recall_fscore_support, roc_auc_score
+from filelock import FileLock
 
 from .classify import fit_image_head, training_image_vectors
 from .config import ProjectConfig, get_config
@@ -18,6 +19,34 @@ from .vision import adaption_text_vectors, load_image_vector, unit
 
 LOG = get_logger(__name__)
 METRICS = ("few_shot_accuracy", "heldout_novelty_auroc")
+
+
+def binary_noise_metrics(truth: list[int], predicted: list[int]) -> dict[str, Any]:
+    """Report both classes on source-disjoint held-out windows."""
+    classes = ["noise", "biological"]
+    matrix = confusion_matrix(truth, predicted, labels=[0, 1]).tolist()
+    if len(set(truth)) < 2:
+        return {"status": "unmeasured", "reason": "both_heldout_classes_required",
+                "labels": classes, "confusion_matrix": matrix}
+    precision, recall, f1, support = precision_recall_fscore_support(
+        truth, predicted, labels=[0, 1], zero_division=0,
+    )
+    return {"status": "measured", "labels": classes, "confusion_matrix": matrix,
+            "per_class": {label: {"precision": float(precision[i]), "recall": float(recall[i]),
+                                  "f1": float(f1[i]), "support": int(support[i])}
+                          for i, label in enumerate(classes)}}
+
+
+def save_audio_evaluation(config: ProjectConfig, noise: dict, degradation: dict | None) -> None:
+    """Merge the audio benchmark into the existing evaluation artifact."""
+    path = config.paths.outputs / "metrics.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with FileLock(str(path) + ".lock", timeout=10):
+        current = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        current["audio_noise"] = noise
+        if degradation is not None:
+            current["audio_degradation"] = degradation
+        save_json(path, current)
 
 
 def empty_effect(reason: str) -> dict[str, Any]:

@@ -13,7 +13,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from . import audio, classify, cluster, evaluate, explain, stub as fixtures, vision
+from . import audio, classify, cluster, evaluate, explain, noise, stub as fixtures, vision
 from .adaption_stage import AdaptionStage
 from .adaption_knowledge import run_species_knowledge
 from .config import ProjectConfig, get_config
@@ -81,6 +81,8 @@ def stage_embed(config: ProjectConfig, stub: bool) -> Path:
         rows = manifest[manifest["modality"] == modality]
         if not rows.empty:
             embed(rows, config)
+            if modality == "audio":
+                noise.run_noise(config)
     return config.paths.embeddings
 
 
@@ -162,6 +164,9 @@ def stage_evaluate(config: ProjectConfig, stub: bool) -> Path:
         predictions, groups, manifest, config,
     )
     path = _output(config, "metrics.json")
+    if not stub and path.is_file():
+        previous = json.loads(path.read_text(encoding="utf-8"))
+        metrics.update({key: previous[key] for key in ("audio_noise", "audio_degradation") if key in previous})
     save_json(path, {**metrics, "stub": stub})
     config.paths.figures.mkdir(parents=True, exist_ok=True)
     return path

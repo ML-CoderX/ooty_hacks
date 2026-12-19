@@ -84,7 +84,8 @@ class AudioSegment(Contract):
 
     start_s: Annotated[float, Field(ge=0)]
     end_s: Annotated[float, Field(gt=0)]
-    label: Nonempty
+    label: Nonempty | None = None
+    kind: Literal["biological", "noise", "overlap"] | None = None
     score: Probability
 
     @model_validator(mode="after")
@@ -92,6 +93,8 @@ class AudioSegment(Contract):
         """Require positive interval duration."""
         if self.end_s <= self.start_s:
             raise ValueError("end_s must be greater than start_s")
+        if self.kind is None and self.label is None:
+            raise ValueError("Audio evidence requires a kind or a legacy label")
         return self
 
 

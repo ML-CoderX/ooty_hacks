@@ -6,6 +6,8 @@
 !/data/habitat_table.csv
 !/data/adaption/
 /cache/adaption/
+/cache/quality/
+/cache/models/
 /cache/embeddings/*
 !/cache/embeddings/.gitkeep
 /cache/heads/*
