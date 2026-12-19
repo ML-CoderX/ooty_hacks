@@ -1,0 +1,12 @@
+numpy==1.26.4
+scipy==1.13.1
+scikit-learn==1.5.2
+pyarrow==18.1.0
+Pillow==11.3.0
+soundfile==0.13.1
+PyYAML==6.0.2
+streamlit==1.45.1
+pytest==8.3.5
+adaption==0.16.0
+filelock==3.18.0
+requests==2.32.5

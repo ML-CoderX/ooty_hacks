@@ -1,0 +1,12 @@
+/.venv/
+/data/*
+!/data/.gitkeep
+/cache/embeddings/*
+!/cache/embeddings/.gitkeep
+/cache/heads/*
+/outputs/*
+!/outputs/figures/
+/outputs/figures/*
+!/outputs/figures/.gitkeep
+__pycache__/
+.pytest_cache/

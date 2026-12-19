@@ -1,0 +1,25 @@
+seed: 42
+paths:
+  data: data
+  cache: cache
+  outputs: outputs
+models:
+  audio: panns-cnn14
+  vision: openclip-vit-b-32
+  classifier: logistic-regression
+thresholds:
+  known_probability: 0.60
+  biological_signal: 0.35
+  novelty_quantile: 0.95
+  conflict_margin: 0.10
+  cluster_min_size: 3
+audio:
+  input_sample_rate_hz: 32000
+  model_sample_rate_hz: 32000
+  window_seconds: 5.0
+  hop_seconds: 2.5
+vision:
+  image_size_px: 224
+modality_dropout:
+  audio: 0.10
+  image: 0.10
