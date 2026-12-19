@@ -39,6 +39,14 @@ audio:
   overlap_bands_hz: [[180, 1200], [1200, 3500], [3500, 10000]]
 vision:
   image_size_px: 224
+  batch_size: 16
+  edge_threshold: 0.04
+  low_texture_density: 0.12
+  occlusion_embedding_weight: 0.35
+  empty_prompt_weight: 0.50
+  empty_threshold: 0.65
+  tile_probability: 0.70
+  tile_logit_scale: 20
 modality_dropout:
   audio: 0.10
   image: 0.10

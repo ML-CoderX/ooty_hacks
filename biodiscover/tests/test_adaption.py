@@ -12,8 +12,9 @@ from types import SimpleNamespace as Obj
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 
-from src import adapt, adaption_stage
+from src import adapt, adaption_stage, vision
 from src.adaption_knowledge import CONTROLS, load_species_seed, publish_facts, run_species_knowledge
 from src.adaption_stage import COLUMN_MAPPING, RECIPE, AdaptionStage
 from src.config import Paths, ProjectConfig, get_config
@@ -175,17 +176,18 @@ def test_promotion_refits_existing_image_vectors_and_queues_the_provider(config:
     rows = [media_row(config.paths.data / f"{i}.png", "camera", str(i), "image", None, "unlabeled",
                       altitude_m=400 + i) for i in range(4)]
     ids = [row["event_id"] for row in rows]
+    for i in range(len(rows)):
+        Image.new("RGB", (32, 32), "gray").save(config.paths.data / f"{i}.png")
     manifest_frame(rows).to_parquet(config.paths.manifest, index=False)
-    vectors = config.paths.embeddings / config.models.vision
-    vectors.mkdir(parents=True)
-    for i, row in enumerate(rows):
-        vector = np.zeros(512)
-        vector[1], vector[2] = 1, i / 10
-        np.save(vectors / f"{row['id']}.npy", vector)
+    vector = np.zeros(512, dtype=np.float32)
+    vector[1] = 1
+    monkeypatch.setattr(vision, "encode_images", lambda images, _: np.tile(vector, (len(images), 1)))
+    monkeypatch.setattr(vision, "_text_vectors", lambda prompts, _: np.tile(vector, (len(prompts), 1)))
+    vision.embed_images(config=config)
     existing = np.zeros(512)
     existing[0] = 1
     save_json(config.paths.heads / "image_prototypes.json", {
-        "encoder": config.models.vision, "prototypes": {"old class": existing.tolist()},
+        "encoder": vision.image_encoder_id(config), "prototypes": {"old class": existing.tolist()},
     })
     cluster = ClusterRecord(
         cluster_id=7, size=4, member_event_ids=ids, centroid_2d=(0, 0), mean_novelty=0.8,

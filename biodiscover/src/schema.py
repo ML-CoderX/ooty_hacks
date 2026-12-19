@@ -106,6 +106,10 @@ class ImageBox(Contract):
     label: Nonempty
     score: Probability
     detector_score: Probability | None = None
+    x: Probability | None = None
+    y: Probability | None = None
+    w: Probability | None = None
+    h: Probability | None = None
 
     @model_validator(mode="after")
     def check_bounds(self) -> ImageBox:
@@ -113,6 +117,13 @@ class ImageBox(Contract):
         x0, y0, x1, y1 = self.xyxy
         if x0 >= x1 or y0 >= y1:
             raise ValueError("xyxy must describe a box with positive area")
+        dimensions = (self.x, self.y, self.w, self.h)
+        expected = (x0, y0, x1 - x0, y1 - y0)
+        if any(value is not None for value in dimensions) and any(
+            value is None or not math.isclose(value, reference, abs_tol=1e-6)
+            for value, reference in zip(dimensions, expected)
+        ):
+            raise ValueError("x, y, w, h must all be present and agree with xyxy")
         return self
 
 

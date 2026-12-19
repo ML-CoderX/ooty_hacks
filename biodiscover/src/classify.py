@@ -10,7 +10,7 @@ from pandas import DataFrame
 from .config import ProjectConfig
 from .logging_utils import get_logger
 from .schema import Prediction, is_noise_label, save_json
-from .vision import adaption_text_vectors, load_image_vector, unit
+from .vision import adaption_text_vectors, image_encoder_id, load_image_vector, unit
 
 LOG = get_logger(__name__)
 
@@ -31,7 +31,7 @@ def load_image_head(config: ProjectConfig) -> ImageHead:
     """Load the persisted image head, including locally promoted classes."""
     path = config.paths.heads / "image_prototypes.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
-    if payload["encoder"] != config.models.vision:
+    if payload["encoder"] != image_encoder_id(config):
         raise ValueError("Stored image head was trained with a different encoder")
     return ImageHead({label: unit(np.asarray(vector)) for label, vector in payload["prototypes"].items()})
 
@@ -79,7 +79,7 @@ def train_heads(manifest: DataFrame, config: ProjectConfig) -> None:
         text = {}
     head = fit_image_head(training, text, config.adaption.blend_weight)
     save_json(config.paths.heads / "image_prototypes.json", {
-        "encoder": config.models.vision, "text_blended_classes": sorted(text),
+        "encoder": image_encoder_id(config), "text_blended_classes": sorted(text),
         "blend_weight": config.adaption.blend_weight,
         "prototypes": {label: vector.tolist() for label, vector in head.prototypes.items()},
     })

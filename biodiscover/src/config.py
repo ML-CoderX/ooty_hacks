@@ -102,6 +102,15 @@ class VisionSettings(Contract):
     """Image preprocessing configuration."""
 
     image_size_px: PositiveInt
+    batch_size: PositiveInt = 16
+    checkpoint: Path | None = None
+    edge_threshold: Probability = 0.04
+    low_texture_density: Probability = 0.12
+    occlusion_embedding_weight: Probability = 0.35
+    empty_prompt_weight: Probability = 0.50
+    empty_threshold: Probability = 0.65
+    tile_probability: Probability = 0.70
+    tile_logit_scale: PositiveFloat = 20
 
 
 class ModalityDropout(Contract):

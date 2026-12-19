@@ -68,6 +68,22 @@ Build a real-data manifest and use `python -m src.vision` to populate the shared
 
 Image class promotion uses separate reviewed events for the centroid and novelty radius, then queues a provider profile in the background. `python -m src.adapt --process-adaption-queue` resumes unfinished profiles. Downloaded profiles are attached as unverified. The dashboard shows run receipts, the review queue, and the ablation.
 
+## Camera-trap images
+
+```bash
+python -m src.vision
+python -m src.vision
+python -m src.evaluate --vision --degradation
+```
+
+Vision reads image rows from `data/manifest.parquet`. The default model is OpenCLIP ViT-B/32 with `laion2b_s34b_b79k`. Set `models.vision: bioclip` to use BioCLIP. A local LAION checkpoint can be supplied through `vision.checkpoint`. Changing the encoder requires a new cache and fitted image head. [OpenCLIP weights](https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K) · [BioCLIP weights](https://huggingface.co/imageomics/bioclip)
+
+`cache/embeddings/image/<id>.npy` has the 512-D unit full-image vector followed by the arithmetic mean of four 512-D unit tile vectors. The `_views` file holds the full image, centre crop, and top-left, top-right, bottom-left, bottom-right tiles in that order. Adaption and species prototypes use the full-image vector in the shared text/image space.
+
+`cache/quality/image.parquet` records blur percentile (higher is sharper), exposure, texture and patch disagreement, empty probabilities, and tile evidence. Empty scoring blends shared CLIP prompts with a train-only logistic head when both classes have labels. Frames that cross the empty threshold carry `image_noise` for event inference. Tile boxes are normalized quadrants and include the maximum tile similarity by class. Multiple distinct high-scoring species labels indicate possible multiple animals.
+
+Use `python -m src.vision --quality-only` and `python -m src.evaluate --vision --quality-only --degradation` for pixel measurements before weights are available. The evaluator writes image metrics to `outputs/metrics.json`, labels fixture results, and saves `outputs/figures/image_quality_examples.png`. Degradation reports sharpness and visibility on a fixed held-out sample, using the clean manifest's Laplacian distribution as the percentile reference.
+
 ## Audio and background separation
 
 ```bash

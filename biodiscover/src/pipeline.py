@@ -83,6 +83,8 @@ def stage_embed(config: ProjectConfig, stub: bool) -> Path:
             embed(rows, config)
             if modality == "audio":
                 noise.run_noise(config)
+            else:
+                evaluate.run_image_evaluation(config)
     return config.paths.embeddings
 
 
@@ -166,7 +168,8 @@ def stage_evaluate(config: ProjectConfig, stub: bool) -> Path:
     path = _output(config, "metrics.json")
     if not stub and path.is_file():
         previous = json.loads(path.read_text(encoding="utf-8"))
-        metrics.update({key: previous[key] for key in ("audio_noise", "audio_degradation") if key in previous})
+        diagnostics = ("audio_noise", "audio_degradation", "image_empty", "image_degradation")
+        metrics.update({key: previous[key] for key in diagnostics if key in previous})
     save_json(path, {**metrics, "stub": stub})
     config.paths.figures.mkdir(parents=True, exist_ok=True)
     return path

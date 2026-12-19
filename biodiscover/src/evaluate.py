@@ -2,20 +2,26 @@
 
 import argparse
 import json
+import os
 from collections import defaultdict
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyarrow.parquet as pq
+from PIL import Image
 from pandas import DataFrame
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support, roc_auc_score
 from filelock import FileLock
 
 from .classify import fit_image_head, training_image_vectors
-from .config import ProjectConfig, get_config
+from .config import ROOT, ProjectConfig, get_config
 from .logging_utils import configure_logging, get_logger
-from .schema import ClusterRecord, Prediction, State, is_noise_label, save_json
-from .vision import adaption_text_vectors, load_image_vector, unit
+from .schema import ClusterRecord, ManifestRow, Prediction, State, atomic_write, is_noise_label, save_json
+from .vision import (adaption_text_vectors, degrade_image, encode_images, image_encoder_id, image_manifest_digest,
+                     image_occlusion, image_truth, load_image_vector, load_image_views, manifest_images,
+                     measure_image_quality, unit)
+from .vision_signal import blur_score, image_views, load_image, pixel_quality
 
 LOG = get_logger(__name__)
 METRICS = ("few_shot_accuracy", "heldout_novelty_auroc")
@@ -23,7 +29,10 @@ METRICS = ("few_shot_accuracy", "heldout_novelty_auroc")
 
 def binary_noise_metrics(truth: list[int], predicted: list[int]) -> dict[str, Any]:
     """Report both classes on source-disjoint held-out windows."""
-    classes = ["noise", "biological"]
+    return _binary_metrics(truth, predicted, ["noise", "biological"])
+
+
+def _binary_metrics(truth: list[int], predicted: list[int], classes: list[str]) -> dict[str, Any]:
     matrix = confusion_matrix(truth, predicted, labels=[0, 1]).tolist()
     if len(set(truth)) < 2:
         return {"status": "unmeasured", "reason": "both_heldout_classes_required",
@@ -39,14 +48,164 @@ def binary_noise_metrics(truth: list[int], predicted: list[int]) -> dict[str, An
 
 def save_audio_evaluation(config: ProjectConfig, noise: dict, degradation: dict | None) -> None:
     """Merge the audio benchmark into the existing evaluation artifact."""
+    extra = {"audio_degradation": degradation} if degradation is not None else {}
+    _merge_metrics(config, {"audio_noise": noise, **extra})
+
+
+def _merge_metrics(config: ProjectConfig, updates: dict) -> None:
     path = config.paths.outputs / "metrics.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     with FileLock(str(path) + ".lock", timeout=10):
         current = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-        current["audio_noise"] = noise
-        if degradation is not None:
-            current["audio_degradation"] = degradation
-        save_json(path, current)
+        save_json(path, {**current, **updates})
+
+
+def _is_fixture(row: ManifestRow) -> bool:
+    return row.source_dataset.startswith(("fixture:", "stub_"))
+
+
+def image_empty_metrics(rows: list[ManifestRow], quality: dict[str, dict], config: ProjectConfig) -> dict:
+    """Measure the empty-frame head on labeled test images, marking fixture-only results."""
+    fixture = all(_is_fixture(row) for row in rows)
+    truth, predicted, methods = [], [], set()
+    for row in rows:
+        label = image_truth(row.label)
+        item = quality.get(row.id, {})
+        probability = item.get("p_empty")
+        if (row.split != "test" or (not fixture and _is_fixture(row)) or label is None
+                or probability is None):
+            continue
+        truth.append(label)
+        predicted.append(int(probability < config.vision.empty_threshold))
+        methods.add(item["empty_scoring"])
+    if not truth:
+        return {"status": "unmeasured", "reason": "no_heldout_image_probabilities", "fixture": fixture}
+    return {**_binary_metrics(truth, predicted, ["empty", "animal"]),
+            "fixture": fixture, "scoring": sorted(methods), "images": len(truth)}
+
+
+def _image_examples(rows: list[ManifestRow], quality: dict[str, dict], config: ProjectConfig
+                    ) -> list[tuple[Image.Image, ManifestRow, int]]:
+    real = [row for row in rows if not _is_fixture(row)]
+    candidates = [row for row in (real or rows) if row.split == "test" and image_truth(row.label) == 1
+                  and quality.get(row.id, {}).get("status") == "ok"]
+    generator = np.random.default_rng(config.seed)
+    candidates.sort(key=lambda row: row.id)
+    generator.shuffle(candidates)
+    examples = []
+    for row in candidates:
+        try:
+            image = load_image(ROOT / row.path)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            continue
+        examples.append((image, row, int(generator.integers(0, 2**32))))
+        if len(examples) == 30:
+            break
+    return examples
+
+
+def image_degradation_metrics(rows: list[ManifestRow], quality: dict[str, dict], config: ProjectConfig,
+                              *, quality_only: bool = False) -> dict:
+    """Compare quality and CLIP cosine on the same 30 held-out frames and nested masks."""
+    examples = _image_examples(rows, quality, config)
+    if not examples:
+        return {"status": "unmeasured", "reason": "no_heldout_animal_images", "images": 0, "conditions": []}
+    reference = np.sort([item["laplacian_variance"] for item in quality.values() if item["status"] == "ok"])
+    original = [None if quality_only else load_image_views(row.id, config) for _, row, _ in examples]
+    clip_indices = [i for i, vector in enumerate(original) if vector is not None]
+    conditions = []
+    for kind, level in [("clean", 0), *((kind, level) for kind in ("blur", "occlusion", "brightness")
+                                        for level in (1, 2, 3))]:
+        samples = [degrade_image(image, kind, level, seed=seed) if level else image for image, _, seed in examples]
+        metrics = [pixel_quality(image, config.vision) for image in samples]
+        similarities = []
+        pairs = {i: original[i][:2] for i in clip_indices} if not level else {}
+        if clip_indices and level:
+            encoded = encode_images([crop for i in clip_indices for crop in image_views(samples[i])[:2]], config)
+            pairs = {i: encoded[2 * j:2 * j + 2] for j, i in enumerate(clip_indices)}
+            similarities = [float(np.clip(original[i][0] @ pairs[i][0], -1, 1)) for i in clip_indices]
+        if not level:
+            similarities = [1.0 for _ in clip_indices]
+        visibility = []
+        for i, metric in enumerate(metrics):
+            if i in pairs:
+                value, _ = image_occlusion(metric, *pairs[i], config)
+            else:
+                value, _ = image_occlusion(metric, None, None, config)
+            visibility.append(1 - value)
+        conditions.append({
+            "kind": kind, "level": level,
+            "mean_sharpness": float(np.mean([blur_score(metric["laplacian_variance"], reference) for metric in metrics])),
+            "mean_visibility": float(np.mean(visibility)),
+            "mean_brightness": float(np.mean([metric["brightness"] for metric in metrics])),
+            "mean_clip_cosine": float(np.mean(similarities)) if similarities else None,
+        })
+    by_kind = {kind: [item for item in conditions if item["kind"] == kind] for kind in ("blur", "occlusion")}
+    trends = {}
+    for kind, measure in (("blur", "mean_sharpness"), ("occlusion", "mean_visibility")):
+        group = by_kind[kind]
+        trends[kind] = {measure: bool(np.all(np.diff([item[measure] for item in group]) <= 1e-8)),
+                        "mean_clip_cosine": bool(np.all(np.diff([item["mean_clip_cosine"] for item in group]) <= 1e-8))
+                        if clip_indices else None}
+    return {"status": "measured" if clip_indices else "quality_only", "images": len(examples),
+            "embedded_images": len(clip_indices), "fixture": any(_is_fixture(row) for _, row, _ in examples),
+            "conditions": conditions, "nonincreasing": trends}
+
+
+def save_image_examples(rows: list[ManifestRow], quality: dict[str, dict], config: ProjectConfig) -> Path | None:
+    """Save the clean, blurred, occluded, and labeled empty camera-frame examples."""
+    examples = _image_examples(rows, quality, config)
+    empty_row = next((row for row in rows if image_truth(row.label) == 0
+                      and quality.get(row.id, {}).get("status") == "ok"), None)
+    if not examples or empty_row is None:
+        LOG.warning("The image quality figure requires a labeled animal and empty frame")
+        return None
+    clean, row, _ = examples[0]
+    empty = load_image(ROOT / empty_row.path)
+    os.environ.setdefault("MPLCONFIGDIR", str(config.paths.cache / "quality" / "mpl"))
+    import matplotlib.pyplot as plt
+
+    figure, axes = plt.subplots(1, 4, figsize=(11, 3), layout="constrained")
+    figure.suptitle("Image quality examples" + (" · synthetic fixture" if _is_fixture(row) else ""))
+    samples = (clean, degrade_image(clean, "blur", 3), degrade_image(clean, "occlusion", 3, seed=config.seed), empty)
+    for axis, label, image in zip(axes, ("Clean", "Gaussian blur", "40% occlusion", "Labeled empty"), samples):
+        axis.imshow(image)
+        axis.set_title(label)
+        axis.axis("off")
+    path = config.paths.figures / "image_quality_examples.png"
+    try:
+        atomic_write(path, lambda temporary: figure.savefig(temporary, dpi=150))
+    finally:
+        plt.close(figure)
+    return path
+
+
+def run_image_evaluation(config: ProjectConfig, *, degradation: bool = False, quality_only: bool = False) -> None:
+    """Publish image metrics from the manifest and the image quality cache."""
+    path = config.paths.cache / "quality" / "image.parquet"
+    rows = manifest_images(config)
+    table = pq.read_table(path) if path.is_file() else None
+    metadata = (table.schema.metadata or {}) if table is not None else {}
+    if metadata.get(b"image_manifest_sha256") != image_manifest_digest(rows).encode():
+        measure_image_quality(config)
+        table = pq.read_table(path)
+    quality = {item["id"]: item for item in table.to_pylist()}
+    encoder = None if quality_only else image_encoder_id(config)
+    current = {key: item for key, item in quality.items() if item["encoder"] == encoder and not quality_only}
+    empty = image_empty_metrics(rows, current, config)
+    updates = {"image_empty": empty}
+    LOG.info("Image empty-vs-animal held-out metrics %s", json.dumps(empty, sort_keys=True))
+    if degradation:
+        report = image_degradation_metrics(rows, quality, config, quality_only=quality_only)
+        updates["image_degradation"] = report
+        LOG.info("Image degradation %s on %d images", report["status"], report["images"])
+        for item in report["conditions"]:
+            cosine = item["mean_clip_cosine"]
+            LOG.info("%s %d | sharpness %.3f | visibility %.3f | brightness %.3f | CLIP cosine %s",
+                     item["kind"], item["level"], item["mean_sharpness"], item["mean_visibility"],
+                     item["mean_brightness"], f"{cosine:.3f}" if cosine is not None else "unmeasured")
+        save_image_examples(rows, quality, config)
+    _merge_metrics(config, updates)
 
 
 def empty_effect(reason: str) -> dict[str, Any]:
@@ -148,13 +307,22 @@ def evaluate_predictions(
 
 
 def main() -> None:
-    """Update the ablation section without requiring multimodal predictions."""
+    """Update modality diagnostics without requiring multimodal predictions."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--adaption-effect", action="store_true", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--adaption-effect", action="store_true")
+    mode.add_argument("--vision", action="store_true")
+    parser.add_argument("--degradation", action="store_true")
+    parser.add_argument("--quality-only", action="store_true")
     parser.add_argument("--no-adaption", action="store_true")
     args = parser.parse_args()
     configure_logging()
     config = get_config()
+    if args.vision:
+        run_image_evaluation(config, degradation=args.degradation, quality_only=args.quality_only)
+        return
+    if args.degradation or args.quality_only:
+        parser.error("--degradation and --quality-only require --vision")
     if args.no_adaption:
         config = config.model_copy(update={"adaption": config.adaption.model_copy(update={"enabled": False})})
     if config.paths.manifest.is_file():
@@ -164,9 +332,7 @@ def main() -> None:
                   else adaption_effect(table.to_pandas(), config))
     else:
         effect = empty_effect("missing_manifest")
-    path = config.paths.outputs / "metrics.json"
-    current = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    save_json(path, {**current, "adaption_effect": effect})
+    _merge_metrics(config, {"adaption_effect": effect})
     LOG.info("Adaption ablation %s", json.dumps(effect, sort_keys=True))
 
 

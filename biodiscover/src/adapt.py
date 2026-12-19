@@ -17,7 +17,7 @@ from .adaption_stage import RECIPE, AdaptionStage
 from .config import ProjectConfig, get_config
 from .logging_utils import configure_logging, get_logger
 from .schema import AdaptionProfile, ClusterRecord, atomic_write, save_json, validate_manifest
-from .vision import load_image_vector, unit
+from .vision import image_encoder_id, load_image_vector, unit
 
 LOG = get_logger(__name__)
 WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="biodiscover-adaption")
@@ -145,6 +145,8 @@ def promote_cluster(
     audit = config.paths.outputs / "adaptation_log.json"
     with FileLock(str(path) + ".lock", timeout=10):
         head = json.loads(path.read_text(encoding="utf-8"))
+        if head["encoder"] != image_encoder_id(config):
+            raise ValueError("Refit the image head with the current encoder before promotion")
         if name in head["prototypes"] or any(row.label == name and row.split == "train" for row in rows):
             raise ValueError("This species already exists in the training taxonomy")
         head["prototypes"][name] = centroid.tolist()
