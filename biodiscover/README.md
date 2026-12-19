@@ -133,3 +133,17 @@ Each modality fits a species classifier on the train split and a temperature on 
 The thresholds in `cache/models/thresholds.json` are fitted on validation scores grouped by true species. At inference the predicted species selects its threshold. Under ten scored validation examples, the class uses the pooled cutoff and is marked `low_support`. The noise and ambiguity checks also affect how many validation records receive a known decision.
 
 The benchmark uses three seeded pairs of species by default. Set exactly two names in `holdout_species` to run one fixed pair. The script excludes those species and their events from fitting, selects novelty settings using only the remaining training and validation data, then evaluates on the original test split. It writes `outputs/holdout_results.json` and `outputs/figures/novelty_histogram.png`. The empirical recall at 5% FPR uses the test ROC on scoreable records and reports their counts. The adaptive and global comparison uses the same test roster and the thresholds fitted on validation. Synthetic fixtures are labeled in the output.
+
+## Candidate discovery and class growth
+
+```bash
+python -m src.pipeline --stage cluster
+python scripts/holdout_experiment.py
+python scripts/adaptation_demo.py
+```
+
+Discovery clusters novel, ambiguous, and unlabeled events with usable embeddings after excluding noise. UMAP compares shared modalities using the presence masks. The clustering stage writes `outputs/clusters.json` and `outputs/embedding_2d.parquet`. The Parquet table has one row per event, with null coordinates when neither modality has usable embeddings. Concentrated acquisition sites, sources, sessions, or poor signal quality are recorded as environmental artifact reasons.
+
+Set `clustering.use_ssl_projection` to enable contrastive refinement in the pipeline. The holdout benchmark compares both settings on the same event pool and prints silhouette, adjusted Rand index, normalized mutual information, and purity. Held-out membership coverage and assigned-cluster counts are in the JSON report.
+
+The review API accepts `promote_cluster(cluster_id, name, confirm_by)`, `merge_clusters(a, b)`, and `reject_cluster(cluster_id, reason)`. Promotion uses cached features, caps training replay per class, and calibrates the new class on disjoint reviewed events. The new class uses its own validation scores plus the configured ambiguity margin, with low support recorded. Human labels are persisted for subsequent training and inference. The adaptation demo uses isolated heads and reserves unseen events before discovery. It writes a before/after table, `outputs/figures/adaptation_before_after.png`, and the reviewed artifacts under `outputs/adaptation_demo/`.

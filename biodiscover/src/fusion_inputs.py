@@ -23,7 +23,8 @@ from .schema import Evidence, ManifestRow, Modality, Quality, State, atomic_writ
 from .vision_signal import blur_score, image_views, load_image, pixel_quality
 
 if TYPE_CHECKING:
-    from .classify import SpeciesHead
+    from .classify import MediaEmbeddings, SpeciesHead
+    from .novelty import OpenSetGate
 
 LOG = get_logger(__name__)
 AUDIO_FEATURES = ("audio_snr_db", "audio_biological_fraction")
@@ -74,7 +75,9 @@ def _valid_image_quality(rows: Sequence[ManifestRow], config: ProjectConfig) -> 
     return {row["id"]: row for row in table.to_pylist()}
 
 
-def collect_observations(manifest: pd.DataFrame, config: ProjectConfig
+def collect_observations(
+    manifest: pd.DataFrame, config: ProjectConfig, *,
+    fitted: dict[Modality, tuple[SpeciesHead, OpenSetGate, MediaEmbeddings]] | None = None,
                          ) -> tuple[list[Observation], dict[Modality, SpeciesHead]]:
     """Join cached features, modality heads, novelty gates and upstream quality by media ID."""
     from .classify import load_embeddings, load_head
@@ -90,16 +93,24 @@ def collect_observations(manifest: pd.DataFrame, config: ProjectConfig
     results, heads = [], {}
     for modality in MODALITIES:
         selected = [row for row in rows if row.modality == modality]
-        if not selected or not (config.paths.models / f"{modality}_head.joblib").is_file():
+        if not selected:
             continue
-        try:
-            gate = load_gate(modality, config)
-        except FileNotFoundError as exc:
-            LOG.warning("Adaptive fusion has no %s gate. Train it before using that modality (%s)", modality, exc)
-            continue
-        head = heads[modality] = load_head(modality, config)
         ids = [row.id for row in selected]
-        cache = load_embeddings(modality, manifest, config, ids=ids, refit_noise=bool(config.holdout_species))
+        if fitted is None:
+            if not (config.paths.models / f"{modality}_head.joblib").is_file():
+                continue
+            try:
+                gate = load_gate(modality, config)
+            except FileNotFoundError as exc:
+                LOG.warning("Adaptive fusion has no %s gate. Train it before using that modality (%s)", modality, exc)
+                continue
+            head = load_head(modality, config)
+            cache = load_embeddings(modality, manifest, config, ids=ids, refit_noise=bool(config.holdout_species))
+        elif modality in fitted:
+            head, gate, cache = fitted[modality]
+        else:
+            continue
+        heads[modality] = head
         probs, decisions = gate.assess(head, cache, ids, config)
         for row in selected:
             decision = decisions.loc[row.id]

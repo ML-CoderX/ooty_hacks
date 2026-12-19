@@ -43,7 +43,9 @@ class GateThresholds:
         return self.global_threshold
 
 
-def fit_thresholds(distances: Mapping[str, Sequence[float]], config: ProjectConfig) -> GateThresholds:
+def fit_thresholds(
+    distances: Mapping[str, Sequence[float]], config: ProjectConfig, *, promoted: frozenset[str] = frozenset(),
+) -> GateThresholds:
     """Fit the smallest observed threshold retaining at least target_tpr per class.
 
     Validation scores are grouped by true species. Inference looks up the
@@ -60,11 +62,15 @@ def fit_thresholds(distances: Mapping[str, Sequence[float]], config: ProjectConf
         return float(sorted(scores)[index])
 
     global_threshold = cutoff(pooled)
-    per_class = {
-        name: ClassThreshold(global_threshold if len(scores) < MIN_CLASS_SUPPORT else cutoff(scores),
-                             len(scores), len(scores) < MIN_CLASS_SUPPORT)
-        for name, scores in sorted(values.items())
-    }
+    per_class = {}
+    for name, scores in sorted(values.items()):
+        low_support = len(scores) < MIN_CLASS_SUPPORT
+        if name in promoted and scores:
+            # Retain the validation quantile beyond the configured ambiguity band.
+            threshold = min(1.0, math.nextafter(cutoff(scores) + config.novelty.borderline_margin, math.inf))
+        else:
+            threshold = global_threshold if low_support else cutoff(scores)
+        per_class[name] = ClassThreshold(threshold, len(scores), low_support)
     return GateThresholds(config.target_tpr, global_threshold, per_class)
 
 
@@ -188,6 +194,7 @@ class OpenSetGate:
 
 def fit_open_set_gate(
     head: SpeciesHead, train: pd.DataFrame, val: pd.DataFrame, embeddings: MediaEmbeddings, config: ProjectConfig,
+    *, promoted: frozenset[str] = frozenset(),
 ) -> OpenSetGate:
     """Fit novelty geometry on train and score calibration/thresholds on known validation."""
     train = train.loc[train["id"].isin(embeddings.vectors) & train["label"].isin(head.classes)]
@@ -220,7 +227,8 @@ def fit_open_set_gate(
     # Constant components have no spread to estimate. Use a neutral unit scale.
     model.scale = np.where(high - low > 1e-12, high - low, 1.0)
     scores = novelty_score(val_raw, model.center, model.scale, model.weights)
-    thresholds = fit_thresholds({label: scores[val["label"].to_numpy() == label] for label in head.classes}, config)
+    thresholds = fit_thresholds({label: scores[val["label"].to_numpy() == label] for label in head.classes}, config,
+                                promoted=promoted)
     return OpenSetGate(model, thresholds)
 
 

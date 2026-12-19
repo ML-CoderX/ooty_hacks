@@ -189,8 +189,8 @@ class Prediction(Contract):
         """Require an outcome, evidence, and weights that agree."""
         if (self.state is State.KNOWN) != (self.species is not None):
             raise ValueError("species must be present exactly when state is known")
-        if self.cluster_id != -1 and self.state is not State.NOVEL:
-            raise ValueError("only novel events may reference a candidate cluster")
+        if self.cluster_id != -1 and self.state is State.NOISE:
+            raise ValueError("noise events cannot reference a candidate cluster")
         if len(set(self.modalities_used)) != len(self.modalities_used):
             raise ValueError("modalities_used must have distinct values")
         weights = self.modality_weights.model_dump()
@@ -230,9 +230,12 @@ class ClusterRecord(Contract):
     sites: list[Nonempty]
     habitats: list[Nonempty]
     representative_ids: list[Nonempty]
-    status: Literal["unnamed", "promoted"]
+    status: Literal["unnamed", "promoted", "rejected"]
     name: Nonempty | None
     adaption_profile: AdaptionProfile | None = None
+    environmental_artifact: bool = False
+    artifact_reasons: list[Nonempty] = Field(default_factory=list)
+    rejection_reason: Nonempty | None = None
 
     @model_validator(mode="after")
     def check_members(self) -> ClusterRecord:
@@ -244,6 +247,10 @@ class ClusterRecord(Contract):
             raise ValueError("all representative IDs must belong to the cluster")
         if (self.status == "promoted") != (self.name is not None):
             raise ValueError("name must be present exactly when status is promoted")
+        if self.environmental_artifact != bool(self.artifact_reasons):
+            raise ValueError("environmental artifacts require at least one reason")
+        if (self.status == "rejected") != (self.rejection_reason is not None):
+            raise ValueError("rejection_reason must be present exactly when status is rejected")
         return self
 
 

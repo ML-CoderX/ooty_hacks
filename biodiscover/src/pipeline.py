@@ -12,6 +12,7 @@ from typing import Any
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
+from filelock import FileLock
 
 from . import audio, classify, cluster, ecology, evaluate, explain, noise, stub as fixtures, vision
 from .adaption_stage import AdaptionStage
@@ -102,7 +103,8 @@ def stage_train(config: ProjectConfig, stub: bool) -> Path:
     manifest = _load_manifest(config, stub)
     if stub:
         return fixtures.train_fixture(manifest, config)
-    classify.train_heads(manifest, config)
+    with FileLock(str(_output(config, "clusters.json")) + ".lock", timeout=60):
+        classify.train_heads(manifest, config)
     return config.paths.models
 
 
@@ -114,15 +116,16 @@ def _save_stage_predictions(path: Path, predictions: list[Prediction], stub: boo
 def stage_predict(config: ProjectConfig, stub: bool) -> Path:
     """Read trained artifacts and save preliminary event decisions."""
     manifest = _load_manifest(config, stub)
-    if stub:
-        head = _artifact(config.paths.heads / "stub.json", stub)
-        predictions = fixtures.fixture_predictions(manifest, head["species"], config.seed)
-    else:
-        predictions = classify.predict_events(manifest, config)
-    if {item.event_id for item in predictions} != set(manifest["event_id"]):
-        raise ValueError("Predictions must cover every manifest event exactly once")
     path = _output(config, "stages/predictions.raw.json")
-    _save_stage_predictions(path, predictions, stub)
+    with FileLock(str(_output(config, "clusters.json")) + ".lock", timeout=60):
+        if stub:
+            head = _artifact(config.paths.heads / "stub.json", stub)
+            predictions = fixtures.fixture_predictions(manifest, head["species"], config.seed)
+        else:
+            predictions = classify.predict_events(manifest, config)
+        if {item.event_id for item in predictions} != set(manifest["event_id"]):
+            raise ValueError("Predictions must cover every manifest event exactly once")
+        _save_stage_predictions(path, predictions, stub)
     ecology.diversity_report(predictions, manifest, config=config, fixture=stub or None)
     return path
 
@@ -130,17 +133,18 @@ def stage_predict(config: ProjectConfig, stub: bool) -> Path:
 def stage_cluster(config: ProjectConfig, stub: bool) -> Path:
     """Read preliminary predictions and publish candidate groups and cluster links."""
     manifest = _load_manifest(config, stub)
-    payload = _artifact(_output(config, "stages/predictions.raw.json"), stub)
-    predictions = validate_predictions(payload["predictions"])
-    if stub:
-        linked, groups = fixtures.fixture_clusters(predictions, manifest, config.seed)
-    else:
-        linked, groups = cluster.cluster_events(predictions, manifest, config)
     path = _output(config, "clusters.json")
-    save_json(path, {"stub": stub, "clusters": [item.model_dump(
-        mode="json", exclude={"adaption_profile"} if item.adaption_profile is None else set(),
-    ) for item in groups]})
-    _save_stage_predictions(_output(config, "stages/predictions.clustered.json"), linked, stub)
+    with FileLock(str(path) + ".lock", timeout=60):
+        payload = _artifact(_output(config, "stages/predictions.raw.json"), stub)
+        predictions = validate_predictions(payload["predictions"])
+        if stub:
+            linked, groups = fixtures.fixture_clusters(predictions, manifest, config.seed)
+        else:
+            linked, groups = cluster.cluster_events(predictions, manifest, config)
+        save_json(path, {"stub": stub, "clusters": [item.model_dump(
+            mode="json", exclude={"adaption_profile"} if item.adaption_profile is None else set(),
+        ) for item in groups]})
+        _save_stage_predictions(_output(config, "stages/predictions.clustered.json"), linked, stub)
     return path
 
 

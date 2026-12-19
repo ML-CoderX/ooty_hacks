@@ -14,6 +14,16 @@ novelty:
   weights: [0.40, 0.40, 0.20]  # Mahalanobis, kNN, 1 - max probability
   borderline_margin: 0.05
   probability_margin: 0.10
+clustering:
+  pca_dims: 64
+  n_neighbors: 15
+  min_dist: 0.10
+  use_ssl_projection: false
+  ssl_epochs: 5
+  artifact_fraction: 0.80
+adaptation:
+  replay_per_class: 40
+  validation_fraction: 0.25
 adaption:
   enabled: true
   max_credits: 1.0

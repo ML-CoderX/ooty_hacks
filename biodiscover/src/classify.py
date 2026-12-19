@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
+from copy import deepcopy
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
 from uuid import uuid4
+from typing import TYPE_CHECKING
 
 import joblib
 import numpy as np
@@ -18,7 +20,7 @@ from scipy.special import softmax
 from sklearn.decomposition import PCA
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
-from sklearn.preprocessing import normalize
+from sklearn.preprocessing import LabelBinarizer, normalize
 
 from .config import ProjectConfig, get_config
 from .logging_utils import get_logger
@@ -27,6 +29,9 @@ from .vision import adaption_text_vectors, image_encoder_id, image_truth, load_i
 
 LOG = get_logger(__name__)
 MODALITIES: tuple[Modality, ...] = ("audio", "image")
+
+if TYPE_CHECKING:
+    from .novelty import OpenSetGate
 
 
 @dataclass
@@ -182,8 +187,37 @@ class SpeciesHead:
         return DataFrame(probabilities, index=present, columns=self.classes).reindex(index)
 
 
+def _warm_classifier(head: SpeciesHead, labels: np.ndarray) -> LogisticRegression | MLPClassifier:
+    """Expand the existing output layer in sorted class order, reusing all old parameters."""
+    classifier = deepcopy(head.classifier)
+    classifier.set_params(warm_start=True)
+    classes = np.unique(labels)
+    if not set(head.classes) < set(classes):
+        raise ValueError("Warm class growth requires every old class and at least one new class")
+    positions = np.searchsorted(classes, head.classes)
+    mlp = isinstance(classifier, MLPClassifier)
+    old_weights = classifier.coefs_[-1] if mlp else classifier.coef_.T
+    old_bias = classifier.intercepts_[-1] if mlp else classifier.intercept_
+    if len(head.classes) == 2:
+        old_weights = np.column_stack((-old_weights[:, 0], old_weights[:, 0])) / 2
+        old_bias = np.array([-old_bias[0], old_bias[0]]) / 2
+    weights = np.zeros((old_weights.shape[0], len(classes)), dtype=old_weights.dtype)
+    bias = np.full(len(classes), -2.0, dtype=old_bias.dtype)
+    weights[:, positions], bias[positions] = old_weights, old_bias
+    if mlp:
+        # sklearn's warm-start check and output activation both use the expanded label encoder.
+        classifier._label_binarizer = LabelBinarizer().fit(classes)
+        classifier.classes_ = classes
+        classifier.coefs_[-1], classifier.intercepts_[-1] = weights, bias
+        classifier.out_activation_ = "softmax"
+    else:
+        classifier.coef_, classifier.intercept_ = weights.T, bias
+    return classifier
+
+
 def fit_species_head(
     modality: Modality, train: DataFrame, val: DataFrame, embeddings: MediaEmbeddings, config: ProjectConfig,
+    *, initial_head: SpeciesHead | None = None,
 ) -> SpeciesHead:
     """Fit on train IDs only and minimize recording-level validation log loss."""
     settings = config.classification
@@ -196,18 +230,25 @@ def fit_species_head(
     groups = [embeddings.vectors[record_id] for record_id in train["id"]]
     lengths = [len(group) for group in groups]
     features = normalize(np.concatenate(groups))
-    pca = fit_pca(features, settings.pca_dims, config.seed) if settings.pca_dims else None
+    pca = initial_head.pca if initial_head else (
+        fit_pca(features, settings.pca_dims, config.seed) if settings.pca_dims else None)
     if pca is not None:
         features = pca.transform(features)
-    if settings.use_mlp or config.models.classifier == "mlp":
+    labels = np.repeat(train["label"].to_numpy(dtype=str), lengths)
+    if initial_head is not None:
+        if initial_head.modality != modality or initial_head.encoder != embeddings.encoder:
+            raise ValueError("The original species head and replay embeddings must use the same encoder")
+        classifier = _warm_classifier(initial_head, labels)
+    elif settings.use_mlp or config.models.classifier == "mlp":
         classifier = MLPClassifier(hidden_layer_sizes=(settings.mlp_hidden_units,), solver="lbfgs",
                                    alpha=1 / settings.c, max_iter=500, random_state=config.seed)
     else:
         # lbfgs uses multinomial loss when there are more than two classes.
         classifier = LogisticRegression(C=settings.c, class_weight="balanced", solver="lbfgs",
                                         max_iter=500, random_state=config.seed)
-    classifier.fit(features, np.repeat(train["label"].to_numpy(dtype=str), lengths))
-    head = SpeciesHead(modality, embeddings.encoder, pca, classifier, settings.audio_max_weight, 1.0, {}, uuid4().hex)
+    classifier.fit(features, labels)
+    max_weight = initial_head.max_weight if initial_head else settings.audio_max_weight
+    head = SpeciesHead(modality, embeddings.encoder, pca, classifier, max_weight, 1.0, {}, uuid4().hex)
     groups = [embeddings.vectors[record_id] for record_id in val["id"]]
     lengths = [len(group) for group in groups]
     logits = head.logits(np.concatenate(groups))
@@ -255,6 +296,11 @@ def load_head(modality: Modality, config: ProjectConfig | None = None) -> Specie
     return head
 
 
+def _report_calibration(head: SpeciesHead) -> None:
+    print(f"{head.modality} validation ECE {head.calibration['ece_before']:.4f} before, "
+          f"{head.calibration['ece_after']:.4f} after (n={head.calibration['validation_samples']})")
+
+
 def fit_head(
     modality: Modality, config: ProjectConfig | None = None, *, manifest: DataFrame | None = None,
     embeddings: MediaEmbeddings | None = None,
@@ -267,8 +313,7 @@ def fit_head(
         embeddings = load_embeddings(modality, manifest, config, ids=[*train["id"], *val["id"]],
                                      refit_noise=bool(config.holdout_species))
     head = fit_species_head(modality, train, val, embeddings, config)
-    print(f"{modality} validation ECE {head.calibration['ece_before']:.4f} before, "
-          f"{head.calibration['ece_after']:.4f} after (n={head.calibration['validation_samples']})")
+    _report_calibration(head)
     return save_head(head, config)
 
 
@@ -353,31 +398,44 @@ def _save_image_prototypes(manifest: DataFrame, config: ProjectConfig) -> None:
 
 def train_heads(manifest: DataFrame, config: ProjectConfig) -> None:
     """Train and publish a calibrated species head and gate per available modality."""
-    from .novelty import fit_gate
+    from .adapt import reviewed_training_splits
+    from .novelty import fit_open_set_gate, save_gate
 
     fitted = False
     for modality in MODALITIES:
-        train, val = fitting_splits(manifest, modality, config)
+        train, val, promoted = reviewed_training_splits(manifest, modality, config)
         if train.empty:
             continue
         embeddings = load_embeddings(modality, manifest, config, ids=[*train["id"], *val["id"]],
                                      refit_noise=bool(config.holdout_species))
-        fit_head(modality, config, manifest=manifest, embeddings=embeddings)
-        fit_gate(modality, config, manifest=manifest, embeddings=embeddings)
+        head = fit_species_head(modality, train, val, embeddings, config)
+        gate = fit_open_set_gate(head, train, val, embeddings, config, promoted=promoted)
+        _report_calibration(head)
+        save_head(head, config)
+        save_gate(gate, config)
         fitted = True
     if not fitted:
         raise ValueError("The manifest has no labeled known-species training rows")
     _save_image_prototypes(manifest, config)
 
 
-def predict_events(manifest: DataFrame, config: ProjectConfig) -> list[Prediction]:
+def predict_events(
+    manifest: DataFrame, config: ProjectConfig, *,
+    fitted: dict[Modality, tuple[SpeciesHead, OpenSetGate, MediaEmbeddings]] | None = None,
+) -> list[Prediction]:
     """Run adaptive fusion and ecological reweighting on the current manifest."""
     from .ecology import EcologyPrior
+    from .fusion import Reliability
     from .fusion_events import event_prediction, group_events
     from .fusion_inputs import collect_observations, reliability_for
 
-    observations, heads = collect_observations(manifest, config)
-    reliability = reliability_for(observations, heads, manifest, config)
+    observations, heads = collect_observations(manifest, config, fitted=fitted)
+    reliability = reliability_for(observations, heads, manifest, config) if fitted is None else Reliability({})
     prior = EcologyPrior.load(config)
-    return [event_prediction(event_id, event, reliability, prior, config)
-            for event_id, event in group_events(manifest, observations).items()]
+    predictions = [event_prediction(event_id, event, reliability, prior, config)
+                   for event_id, event in group_events(manifest, observations).items()]
+    if fitted is None:
+        from .adapt import reviewed_predictions
+
+        return reviewed_predictions(predictions, config)
+    return predictions

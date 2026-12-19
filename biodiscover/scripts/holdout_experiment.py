@@ -17,7 +17,9 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 from threadpoolctl import threadpool_limits
 
-from src.classify import MODALITIES, MediaEmbeddings, fit_species_head, fitting_splits, load_embeddings, species_rows
+from src.classify import (MODALITIES, MediaEmbeddings, fit_species_head, fitting_splits, load_embeddings,
+                          predict_events, species_rows)
+from src.cluster import discover
 from src.config import NoveltySettings, ProjectConfig, get_config
 from src.evaluate import evaluate_species_head, print_open_set_report
 from src.novelty import GateThresholds, fit_open_set_gate
@@ -143,6 +145,38 @@ def draw_histograms(
         plt.close(figure)
 
 
+def hidden_event_labels(manifest: pd.DataFrame, species: list[str] | tuple[str, ...]) -> dict[str, str]:
+    """Use truth only for evaluation or to simulate a reviewer's identification."""
+    labels = manifest.loc[manifest["label"].isin(species), ["event_id", "label"]].drop_duplicates()
+    labels = labels.loc[~labels["event_id"].duplicated(keep=False)]
+    return labels.set_index("event_id")["label"].to_dict()
+
+
+def fit_draw_model(
+    modality: Modality, manifest: pd.DataFrame, config: ProjectConfig, embeddings: MediaEmbeddings,
+):
+    """Fit a held-out draw head and gate, sharing the same validation-only tuning in both demos."""
+    train, val = fitting_splits(manifest, modality, config)
+    cached = embeddings.subset([*train["id"], *val["id"]])
+    cached_labels = set(train.loc[train["id"].isin(cached.vectors), "label"])
+    if len(cached_labels) < 2 or not (val["id"].isin(cached.vectors) & val["label"].isin(cached_labels)).any():
+        return None
+    with threadpool_limits(limits=2):
+        settings, tuning = tune_novelty(modality, train, val, cached, config)
+        tuned = config.model_copy(update={"novelty": settings})
+        head = fit_species_head(modality, train, val, cached, tuned)
+        gate = fit_open_set_gate(head, train, val, cached, tuned)
+    return head, gate, tuning, tuned
+
+
+def print_cluster_report(metrics: dict) -> None:
+    print("  Projection    Silhouette      ARI      NMI   Purity    Groups / held-out species")
+    for version, result in metrics.items():
+        scores = ["n/a" if result[key] is None else f"{result[key]:.3f}" for key in ("silhouette", "ari", "nmi", "purity")]
+        print(f"  {version:<14} {scores[0]:>9} {scores[1]:>8} {scores[2]:>8} {scores[3]:>8}"
+              f"    {result['heldout_cluster_count']} / {result['heldout_species_count']}")
+
+
 def run_experiment(config: ProjectConfig) -> dict:
     """Retrain for each draw and publish metrics and plots without replacing deployed models."""
     if not config.paths.manifest.is_file():
@@ -154,6 +188,7 @@ def run_experiment(config: ProjectConfig) -> dict:
     for number, pair in enumerate(draw_pairs(manifest, config), 1):
         draw_config = config.model_copy(update={"holdout_species": list(pair)})
         draw = {"draw": number, "heldout_species": list(pair), "modalities": {}}
+        fitted = {}
         print(f"\nDraw {number} holds out {', '.join(pair)}" + (" (synthetic fixture)" if fixture else ""))
         for modality in MODALITIES:
             train, val = fitting_splits(manifest, modality, draw_config)
@@ -161,20 +196,16 @@ def run_experiment(config: ProjectConfig) -> dict:
             if train.empty and test.empty:
                 continue
             embeddings = load_embeddings(modality, manifest, draw_config, refit_noise=True)
-            fit_embeddings = embeddings.subset([*train["id"], *val["id"]])
-            cached_train = train.loc[train["id"].isin(fit_embeddings.vectors)]
-            cached_labels = set(cached_train["label"])
-            cached_val = val["id"].isin(fit_embeddings.vectors) & val["label"].isin(cached_labels)
-            if len(cached_labels) < 2 or not cached_val.any():
+            model = fit_draw_model(modality, manifest, draw_config, embeddings)
+            if model is None:
                 reason = "insufficient cached train or validation embeddings"
                 draw["modalities"][modality] = {"status": "unmeasured", "reason": reason}
                 print(f"  {modality} unmeasured ({reason})")
                 continue
+            head, gate, tuning, tuned_config = model
+            settings = tuned_config.novelty
+            fitted[modality] = (head, gate, embeddings)
             with threadpool_limits(limits=2):
-                settings, tuning = tune_novelty(modality, train, val, fit_embeddings, draw_config)
-                tuned_config = draw_config.model_copy(update={"novelty": settings})
-                head = fit_species_head(modality, train, val, fit_embeddings, tuned_config)
-                gate = fit_open_set_gate(head, train, val, fit_embeddings, tuned_config)
                 metrics, decisions = evaluate_species_head(head, gate, embeddings.subset(test["id"].tolist()),
                                                            test, tuned_config)
             title = f"Draw {number} · {modality}"
@@ -196,6 +227,14 @@ def run_experiment(config: ProjectConfig) -> dict:
             heldout = scores[test["label"].isin(pair) & np.isfinite(scores)]
             if len(known) or len(heldout):
                 panels.append((title, known, heldout, gate.thresholds))
+        if fitted:
+            predictions = predict_events(manifest, draw_config, fitted=fitted)
+            hidden = hidden_event_labels(manifest.loc[manifest["split"].eq("test")], pair)
+            result = discover(predictions, manifest, draw_config,
+                              embeddings={modality: model[2] for modality, model in fitted.items()},
+                              hidden_labels=hidden, compare_ssl=True)
+            draw["clustering"] = result.metrics
+            print_cluster_report(result.metrics)
         report["draws"].append(draw)
     if not panels:
         raise ValueError("No test novelty scores. Generate cached demo embeddings with python -m src.pipeline --stage embed")

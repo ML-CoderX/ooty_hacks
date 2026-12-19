@@ -20,6 +20,7 @@ class Paths(Contract):
     data: Path
     cache: Path
     outputs: Path
+    model_directory: Path | None = None
 
     @property
     def manifest(self) -> Path:
@@ -39,7 +40,7 @@ class Paths(Contract):
     @property
     def models(self) -> Path:
         """Return the calibrated species and open-set artifact directory."""
-        return self.cache / "models"
+        return self.model_directory or self.cache / "models"
 
     @property
     def figures(self) -> Path:
@@ -161,6 +162,24 @@ class ModalityDropout(Contract):
         return self
 
 
+class ClusteringSettings(Contract):
+    """Event geometry, contrastive projection and artifact detection."""
+
+    pca_dims: PositiveInt = 64
+    n_neighbors: Annotated[int, Field(ge=2)] = 15
+    min_dist: Probability = 0.10
+    use_ssl_projection: bool = False
+    ssl_epochs: PositiveInt = 5
+    artifact_fraction: Annotated[float, Field(gt=0.5, le=1)] = 0.80
+
+
+class AdaptationSettings(Contract):
+    """Limits for event-level replay and the promotion validation split."""
+
+    replay_per_class: Annotated[int, Field(ge=2)] = 40
+    validation_fraction: Annotated[float, Field(gt=0, lt=0.5)] = 0.25
+
+
 class FusionSettings(Contract):
     """Validation support, fallback controls, and ambiguity penalties."""
 
@@ -210,6 +229,8 @@ class ProjectConfig(Contract):
     target_tpr: Annotated[float, Field(gt=0, le=1)] = 0.95
     classification: ClassificationSettings = Field(default_factory=ClassificationSettings)
     novelty: NoveltySettings = Field(default_factory=NoveltySettings)
+    clustering: ClusteringSettings = Field(default_factory=ClusteringSettings)
+    adaptation: AdaptationSettings = Field(default_factory=AdaptationSettings)
     fusion: FusionSettings = Field(default_factory=FusionSettings)
     ecology: EcologySettings = Field(default_factory=EcologySettings)
     adaption: AdaptionSettings = Field(default_factory=AdaptionSettings)
@@ -220,5 +241,5 @@ def get_config() -> ProjectConfig:
     """Read config.yaml once, resolving configured paths from the project root."""
     path = ROOT / "config.yaml"
     config = ProjectConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
-    resolved = {name: (ROOT / value).resolve() for name, value in config.paths}
+    resolved = {name: (ROOT / value).resolve() for name, value in config.paths if value is not None}
     return config.model_copy(update={"paths": Paths(**resolved)})

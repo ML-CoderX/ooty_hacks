@@ -2,18 +2,21 @@
 
 from itertools import product
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 from threadpoolctl import threadpool_limits
 
+from scripts.adaptation_demo import run_demo
 from scripts.holdout_experiment import run_experiment
-from src import audio, vision
+from src import adapt, audio, vision
 from src.classify import fit_head, load_head, pool_probabilities, predict_events, predict_proba, train_heads
 from src.config import Paths, get_config
+from src.cluster import COORDINATE_SCHEMA, _shared_cosine, build_cluster, save_coordinates
 from src.novelty import decide_state, fit_gate, fit_thresholds, load_gate, predict_open_set
-from src.schema import State, validate_manifest
+from src.schema import ClusterRecord, Prediction, State, save_json, save_predictions, validate_manifest
 
 
 def test_threshold_support_and_pooled_fallback() -> None:
@@ -55,6 +58,28 @@ def test_pooling_blends_and_renormalizes_recordings() -> None:
     np.testing.assert_allclose(pooled[1], probs[2])
 
 
+def test_single_site_low_snr_cluster_is_an_environmental_artifact() -> None:
+    ids = [f"injected-weather-{i}" for i in range(5)]
+    rows = pd.DataFrame([{"event_id": event, "id": event, "path": f"{event}.wav", "site_id": "ridge",
+                          "habitat": "forest", "modality": "audio", "quality_flags": []} for event in ids])
+    positions = pd.DataFrame({"event_id": ids, "x": np.arange(5) * 0.01, "y": 0.0})
+    predictions = {event: Prediction(event_id=event, state=State.NOVEL, species=None, confidence=0.2, top_k=[],
+                   novelty_score=0.9, cluster_id=-1, modalities_used=["audio"], modality_weights={"audio": 1, "image": 0},
+                   quality={"audio_snr_db": -8.0, "image_blur": None, "image_occlusion": None},
+                   eco_plausibility=0.5, conflict=False, explanation="Synthetic environmental cluster",
+                   investigation_priority=0.9, evidence={"audio_segments": [], "image_boxes": []}) for event in ids}
+    candidate = build_cluster(1, positions, rows, predictions, get_config(), {}, {})
+    assert candidate.environmental_artifact
+    assert candidate.artifact_reasons == ["quality:low_snr", "site:ridge"]
+    assert candidate.representative_ids[0] == ids[2]
+
+
+def test_missing_image_does_not_reduce_shared_audio_similarity() -> None:
+    audio_only = np.array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0])
+    paired = np.array([1.0, 0.0, 0.0, 1.0, 1.0, 1.0])
+    assert _shared_cosine(audio_only, paired, 2) == pytest.approx(0)
+
+
 @pytest.fixture(scope="module")
 def cached_demo(tmp_path_factory: pytest.TempPathFactory):
     """Generate actual cache artifacts with known geometry and a loud noise window."""
@@ -63,8 +88,6 @@ def cached_demo(tmp_path_factory: pytest.TempPathFactory):
         "paths": Paths(data=root / "data", cache=root / "cache", outputs=root / "outputs"),
     })
     config.paths.data.mkdir()
-    source = config.paths.data / "fixture-media"
-    source.write_bytes(b"synthetic media fingerprint")
     rng = np.random.default_rng(2026)
     samples, vectors = [], {}
     for modality, species, (split, count) in product(("image", "audio"), range(6),
@@ -72,6 +95,8 @@ def cached_demo(tmp_path_factory: pytest.TempPathFactory):
         for i in range(count):
             event = f"demo-{species}-{split}-{i}"
             record_id = f"{modality}-{event}"
+            source = config.paths.data / f"{record_id}.fixture"
+            source.write_bytes(b"synthetic media fingerprint")
             samples.append({"id": record_id, "event_id": event, "modality": modality, "path": str(source),
                             "label": f"demo-species-{species}", "split": split, "site_id": None, "timestamp": None,
                             "lat": None, "lon": None, "altitude_m": None, "habitat": None, "season": None,
@@ -85,6 +110,7 @@ def cached_demo(tmp_path_factory: pytest.TempPathFactory):
     audio_windows, image_quality = [], []
     for row in validate_manifest(manifest):
         if row.modality == "image":
+            source = Path(row.path)
             stat = source.stat()
             vision._save_cache(row, config, vision.image_encoder_id(config), source, [stat.st_size, stat.st_mtime_ns],
                                np.tile(vectors[row.id], (6, 1)), {})
@@ -137,6 +163,9 @@ def test_run_holdout_experiment(cached_demo, capsys) -> None:
     assert report["fixture"]
     assert len({tuple(draw["heldout_species"]) for draw in report["draws"]}) == 3
     for draw in report["draws"]:
+        assert set(draw["clustering"]) == {"without_ssl", "with_ssl"}
+        for result in draw["clustering"].values():
+            assert all(result[key] is not None for key in ("silhouette", "ari", "nmi", "purity"))
         for modality in ("audio", "image"):
             result = draw["modalities"][modality]
             assert not set(draw["heldout_species"]) & set(result["known_classes"])
@@ -151,6 +180,60 @@ def test_run_holdout_experiment(cached_demo, capsys) -> None:
     assert "recall@5%FPR" in output and "adaptive" in output and "global" in output
     assert (config.paths.outputs / "holdout_results.json").is_file()
     assert (config.paths.figures / "novelty_histogram.png").is_file()
+
+
+def test_adaptation_demo_preserves_old_accuracy_and_scores_unseen_events(cached_demo) -> None:
+    import pyarrow.parquet as pq
+
+    config, _ = cached_demo
+    report = run_demo(config)
+    assert report["fixture"] and report["meets_acceptance"]
+    assert report["novel_before_promotion"] > 0 and report["known_after_promotion"] > 0
+    assert report["cluster_status"] == "promoted" and abs(report["forgetting_delta_points"]) < 2
+    work = config.paths.outputs / "adaptation_demo"
+    payload = json.loads((work / "clusters.json").read_text(encoding="utf-8"))
+    clusters = [ClusterRecord.model_validate(item) for item in payload["clusters"]]
+    candidate = next(item for item in clusters if item.cluster_id == report["cluster_id"])
+    assert candidate.status == "promoted"
+    assert not set(candidate.member_event_ids) & set(report["reserved_test_event_ids"])
+    assert not (set(report["promotion"]["reviewed_events"]) & set(report["reserved_test_event_ids"]))
+    assert pq.read_schema(work / "embedding_2d.parquet").equals(COORDINATE_SCHEMA, check_metadata=False)
+    positions = pd.read_parquet(work / "embedding_2d.parquet").set_index("event_id")
+    assert positions.index.is_unique and positions.loc[candidate.member_event_ids, "state"].eq("known").all()
+    assert (config.paths.figures / "adaptation_before_after.png").is_file()
+
+
+def test_merge_and_reject_update_candidate_links(tmp_path) -> None:
+    config = get_config().model_copy(update={"paths": Paths(data=tmp_path / "data", cache=tmp_path / "cache",
+                                                             outputs=tmp_path / "outputs")})
+    ids = [f"candidate-{i}" for i in range(6)]
+    manifest = pd.DataFrame([{"event_id": event, "id": event, "path": f"{event}.wav", "site_id": None,
+                              "habitat": None, "modality": "audio", "quality_flags": []} for event in ids])
+    coordinates = pd.DataFrame({"event_id": ids, "x": np.arange(6, dtype=float), "y": 0.0, "has_audio": True,
+                                "has_image": False, "state": "novel", "cluster_id": [0] * 3 + [1] * 3})
+    predictions = {
+        event: Prediction(event_id=event, state=State.NOVEL, species=None, confidence=0.2, top_k=[],
+                          novelty_score=0.9, cluster_id=i // 3, modalities_used=["audio"],
+                          modality_weights={"audio": 1, "image": 0}, explanation="Candidate fixture",
+                          quality={"audio_snr_db": 12, "image_blur": None, "image_occlusion": None},
+                          eco_plausibility=0.5, conflict=False, investigation_priority=0.9,
+                          evidence={"audio_segments": [], "image_boxes": []})
+        for i, event in enumerate(ids)
+    }
+    config.paths.data.mkdir()
+    manifest.to_parquet(config.paths.manifest, index=False)
+    save_coordinates(coordinates, config.paths.outputs / "embedding_2d.parquet")
+    save_predictions(list(predictions.values()), config.paths.outputs)
+    groups = [build_cluster(i, rows, manifest, predictions, config, {}, {}).model_dump(mode="json")
+              for i, rows in coordinates.groupby("cluster_id")]
+    save_json(config.paths.outputs / "clusters.json", {"stub": False, "clusters": groups})
+    merged = adapt.merge_clusters(0, 1, config)
+    assert merged.member_event_ids == ids and merged.centroid_2d == (2.5, 0.0)
+    assert pd.read_parquet(config.paths.outputs / "embedding_2d.parquet")["cluster_id"].eq(0).all()
+    rejected = adapt.reject_cluster(0, "Repeated machinery", config)
+    assert rejected.status == "rejected" and rejected.rejection_reason == "Repeated machinery"
+    rows = json.loads((config.paths.outputs / "predictions.json").read_text(encoding="utf-8"))["predictions"]
+    assert all(row["cluster_id"] == -1 for row in rows)
 
 
 def test_event_inference_uses_both_calibrated_heads(cached_demo) -> None:
