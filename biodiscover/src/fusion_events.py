@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import mean
 
 import pandas as pd
 
 from .config import ProjectConfig
 from .ecology import EcologyPrior, event_context
-from .fusion import MODALITIES, Fused, ModalitySignal, Reliability, combine_modalities, modality_weights, ranked
+from .fusion import MODALITIES, Fused, ModalitySignal, Reliability, combine_modalities, modality_weights, quality_features, ranked
 from .fusion_inputs import AUDIO_FEATURES, IMAGE_FEATURES, Observation
-from .schema import Evidence, ManifestRow, Modality, Prediction, Quality, State, validate_manifest
+from .schema import Evidence, ExplanationInputs, ManifestRow, Modality, NoveltyEvidence, Prediction, Quality, State, validate_manifest
 
 
 @dataclass(frozen=True)
@@ -24,6 +24,8 @@ class Event:
     signals: dict[Modality, ModalitySignal]
     quality: Quality
     evidence: dict[Modality, Evidence]
+    novelty_gates: list[NoveltyEvidence] = field(default_factory=list)
+    image_animal_probability: float | None = None
 
 
 def group_events(manifest: pd.DataFrame, observations: Sequence[Observation]) -> dict[str, Event]:
@@ -35,9 +37,13 @@ def group_events(manifest: pd.DataFrame, observations: Sequence[Observation]) ->
     events = {}
     for event, rows in by_event.items():
         signals, quality, evidence = {}, {}, {}
+        gates, animal_probabilities = [], []
         for modality, features in (("audio", AUDIO_FEATURES), ("image", IMAGE_FEATURES)):
             used = [by_media[row.id] for row in rows if row.modality == modality and row.id in by_media]
             active = [obs for obs in used if obs.signal.state != State.NOISE and obs.signal.probabilities]
+            gates.extend(obs.novelty_gate for obs in (active or used) if obs.novelty_gate is not None)
+            animal_probabilities.extend(obs.image_animal_probability for obs in (active or used)
+                                        if obs.image_animal_probability is not None)
             for feature in features:
                 values = [getattr(obs.quality, feature) for obs in (active or used)
                           if getattr(obs.quality, feature) is not None]
@@ -56,7 +62,8 @@ def group_events(manifest: pd.DataFrame, observations: Sequence[Observation]) ->
                 audio_segments=[item for obs in active or used for item in obs.evidence.audio_segments],
                 image_boxes=[item for obs in active or used for item in obs.evidence.image_boxes],
             )
-        events[event] = Event(rows, signals, Quality(**quality), evidence)
+        events[event] = Event(rows, signals, Quality(**quality), evidence, gates,
+                              mean(animal_probabilities) if animal_probabilities else None)
     return events
 
 
@@ -73,7 +80,7 @@ def event_prediction(event_id: str, event: Event, reliability: Reliability, prio
     if state == State.NOISE:
         used = [name for name in MODALITIES if name in event.signals]
         weights = modality_weights({name: reliability.predict(name, event.quality, config) for name in used})
-    assessment = scores.get(species) if species is not None else prior.assess(None, context)
+    assessment = scores[species] if species is not None else prior.assess(None, context)
     confidence = final[species] if species is not None else final_top[0].prob if final_top else float(state == State.NOISE)
     details = fused.details
     if details is not None and details.resolution == "kept_with_penalty":
@@ -96,9 +103,34 @@ def event_prediction(event_id: str, event: Event, reliability: Reliability, prio
         modalities_used=used, modality_weights=weights, quality=event.quality, eco_plausibility=assessment.score,
         ecology_flags=flags, eco_surprise=surprise, conflict=fused.conflict, conflict_details=details,
         explanation=reason, investigation_priority=priority,
+        explanation_inputs=ExplanationInputs(
+            novelty_gates=[gate for gate in event.novelty_gates if gate.modality in used],
+            image_animal_probability=event.image_animal_probability if "image" in used else None,
+            ecology_components={key: value for key, value in assessment.components.items()
+                                if assessment.measured and f"missing_{key}" not in assessment.flags
+                                and f"unknown_{key}_preference" not in assessment.flags},
+            weight_drivers=_weight_drivers(event.quality, weights, used, reliability, config),
+        ),
         evidence=Evidence(audio_segments=event.evidence["audio"].audio_segments if "audio" in used else [],
                           image_boxes=event.evidence["image"].image_boxes if "image" in used else []),
     )
+
+
+def _weight_drivers(quality, weights, used, reliability: Reliability, config: ProjectConfig) -> dict:
+    drivers = {}
+    for modality, features in (("audio", AUDIO_FEATURES), ("image", IMAGE_FEATURES)):
+        if modality not in used or getattr(weights, modality) >= 0.40:
+            continue
+        coefficients = reliability.coefficients.get(modality)
+        if coefficients is None and config.fusion.fallback_quality_weight == 0:
+            continue
+        scaled = quality_features(modality, quality)
+        contributions = [(scaled[i] - 0.5) * (coefficients[i + 1] if coefficients else 1) for i in range(len(features))]
+        available = [(value, key) for value, key in zip(contributions, features)
+                     if value < 0 and getattr(quality, key) is not None]
+        if available:
+            drivers[modality] = min(available)[1]
+    return drivers
 
 
 def _decision(signals: Mapping[Modality, ModalitySignal], fused: Fused, final_label: str | None, config: ProjectConfig

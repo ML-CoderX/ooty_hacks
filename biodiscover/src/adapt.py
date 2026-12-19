@@ -185,6 +185,10 @@ def _confirmed(row: Prediction, name: str) -> Prediction:
         "state": State.KNOWN, "species": name, "cluster_id": -1, "explanation": "human_confirmed",
         "confidence": 1.0, "top_k": [Candidate(species=name, prob=1.0)], "top_k_final": [Candidate(species=name, prob=1.0)],
         "novelty_score": 0.0, "investigation_priority": 0.0, "eco_surprise": False,
+        "explanation_inputs": row.explanation_inputs.model_copy(update={
+            "human_confirmed": True, "novelty_gates": [], "ecology_components": {},
+        }),
+        "evidence_breakdown": {},
     })
 
 
@@ -218,6 +222,8 @@ def _prediction_paths(config: ProjectConfig) -> list[Path]:
 
 
 def _write_reviews(config: ProjectConfig, payload: dict, updates: dict[str, int], names: dict[str, str]) -> None:
+    from .explain import explain_all, write_investigation_queue
+
     root = config.paths.outputs
     coords_path = root / "embedding_2d.parquet"
     for path in _prediction_paths(config):
@@ -226,10 +232,15 @@ def _write_reviews(config: ProjectConfig, payload: dict, updates: dict[str, int]
         raw = json.loads(path.read_text(encoding="utf-8"))
         predictions = validate_predictions(raw["predictions"])
         revised = [_confirmed(row, names[row.event_id]) if row.event_id in names else
-                   row.model_copy(update={"cluster_id": updates[row.event_id]}) if row.event_id in updates else row
+                   row.model_copy(update={"cluster_id": updates[row.event_id], "evidence_breakdown": {}})
+                   if row.event_id in updates else row
                    for row in predictions]
         if path.name == "predictions.json":
+            manifest = pd.read_parquet(config.paths.manifest) if config.paths.manifest.is_file() else None
+            revised = explain_all(revised, manifest, clusters=payload["clusters"], config=config,
+                                  stub=raw.get("stub", False))
             save_predictions(revised, path, stub=raw.get("stub", False))
+            write_investigation_queue(revised, config)
         else:
             raw["predictions"] = [row.model_dump(mode="json") for row in validate_predictions(revised)]
             save_json(path, raw)
@@ -245,7 +256,8 @@ def _write_reviews(config: ProjectConfig, payload: dict, updates: dict[str, int]
 
 def _review_files(config: ProjectConfig) -> list[Path]:
     return [*_prediction_paths(config), _clusters_path(config),
-            config.paths.outputs / "predictions.csv", config.paths.outputs / "embedding_2d.parquet"]
+            config.paths.outputs / "predictions.csv", config.paths.outputs / "embedding_2d.parquet",
+            config.paths.outputs / "investigation_queue.csv"]
 
 
 @contextmanager

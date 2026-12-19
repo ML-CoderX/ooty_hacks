@@ -17,7 +17,8 @@ from PIL import Image, ImageDraw
 
 from .config import ROOT, ProjectConfig
 from .schema import (
-    NOISE_LABEL, ClusterRecord, ManifestRow, Prediction, State, atomic_write, save_json, validate_manifest,
+    NOISE_LABEL, ClusterRecord, ConflictDetails, ExplanationInputs, ManifestRow, NoveltyEvidence, Prediction, State,
+    atomic_write, save_json, validate_manifest,
 )
 
 SPECIES = (
@@ -139,16 +140,34 @@ def fixture_predictions(manifest: pd.DataFrame, labels: list[str], seed: int) ->
         species = group[0].label if state is State.KNOWN else None
         candidates = ([species] if species else []) + [label for label in labels if label != species]
         evidence: dict[str, list[dict[str, Any]]] = {"audio_segments": [], "image_boxes": []}
+        gates = []
         for row in group:
-            if state is State.NOISE:
-                continue
             label = row.label or "unidentified"
             if row.modality == "audio":
-                evidence["audio_segments"].append({"start_s": 0.12, "end_s": 0.81, "label": label,
-                                                    "score": score})
-            else:
-                evidence["image_boxes"].append({"record_id": row.id, "xyxy": (0.25, 0.33, 0.75, 0.80),
-                                                "label": label, "score": score, "detector_score": 0.85})
+                kind = ("noise" if state is State.NOISE else "overlap" if state is State.AMBIGUOUS else "biological")
+                evidence["audio_segments"].append({"start_s": 0.12, "end_s": 0.81,
+                                                    "label": "rain" if kind == "noise" else label,
+                                                    "kind": kind, "score": score})
+            elif state is not State.NOISE:
+                for x in (0.0, 0.5):
+                    evidence["image_boxes"].append({"record_id": row.id, "xyxy": (x, 0.5, x + 0.5, 1),
+                                                    "x": x, "y": 0.5, "w": 0.5, "h": 0.5,
+                                                    "label": label, "score": score})
+            if state is not State.NOISE:
+                reason = {State.KNOWN: "ok", State.NOVEL: "high_novelty", State.AMBIGUOUS: "borderline"}[state]
+                gates.append(NoveltyEvidence(
+                    record_id=row.id, modality=row.modality, candidate_class=row.label or candidates[0], score=novelty,
+                    threshold=round(novelty + 0.02, 3) if state is State.AMBIGUOUS else 0.63,
+                    reason_code=reason, knn_distance=round(novelty * 0.84, 3),
+                ))
+        conflict = None
+        if state is State.AMBIGUOUS and len(modalities) == 2:
+            labels_by_media = {row.modality: row.label for row in group}
+            conflict = ConflictDetails(
+                audio={"species": labels_by_media["audio"], "prob": max(score, 0.82)},
+                image={"species": labels_by_media["image"], "prob": round(max(score, 0.82) - 0.03, 3)},
+                posterior_margin=0.04, resolution="ambiguous",
+            )
         records.append(Prediction(
             event_id=event, state=state, species=species, confidence=score,
             top_k=[{"species": name, "prob": round(score / (rank + 1), 3)}
@@ -158,9 +177,15 @@ def fixture_predictions(manifest: pd.DataFrame, labels: list[str], seed: int) ->
             quality={"audio_snr_db": round(rng.uniform(5, 22), 2) if "audio" in modalities else None,
                      "image_blur": round(rng.uniform(0.08, 0.35), 3) if "image" in modalities else None,
                      "image_occlusion": 0.12 if "image" in modalities else None},
-            eco_plausibility=0.78 if species else 0.5, conflict=False,
+            eco_plausibility=0.78 if species else 0.5, conflict=conflict is not None, conflict_details=conflict,
             explanation="Synthetic fixture awaiting the explanation stage.",
             investigation_priority=novelty, evidence=evidence,
+            explanation_inputs=ExplanationInputs(
+                novelty_gates=gates,
+                image_animal_probability=(round(1 - score, 3) if state is State.NOISE else score)
+                if "image" in modalities else None,
+                ecology_components={"habitat": 0.88, "altitude": 0.68} if species else {},
+            ),
         ))
     return records
 
@@ -193,26 +218,11 @@ def fixture_clusters(
             sites=sorted({row.site_id for row in metadata if row.site_id}),
             habitats=sorted({row.habitat for row in metadata if row.habitat}),
             representative_ids=members[:2], status="unnamed", name=None,
+            environmental_artifact=cluster_id == min(groups),
+            artifact_reasons=["synthetic_repeating_background"] if cluster_id == min(groups) else [],
         ))
     return [item.model_copy(update={"cluster_id": assignments.get(item.event_id, -1)})
             for item in predictions], clusters
-
-
-def fixture_explanations(predictions: list[Prediction]) -> list[Prediction]:
-    """Describe the scripted reasons for each outcome using fixture evidence."""
-    result = []
-    for item in predictions:
-        used = " and ".join(item.modalities_used)
-        reason = {
-            State.KNOWN: f"The {used} evidence supports {item.species} above its simulated validation threshold.",
-            State.NOVEL: f"The {used} evidence falls outside the simulated known-species ranges.",
-            State.NOISE: f"No simulated biological foreground was detected in {used}.",
-            State.AMBIGUOUS: f"The {used} evidence does not support a single species assignment.",
-        }[item.state]
-        if item.cluster_id != -1:
-            reason += f" Candidate group {item.cluster_id} is available for review."
-        result.append(item.model_copy(update={"explanation": f"Stub fixture. {reason}"}))
-    return result
 
 
 def fixture_metrics(predictions: list[Prediction]) -> dict[str, Any]:

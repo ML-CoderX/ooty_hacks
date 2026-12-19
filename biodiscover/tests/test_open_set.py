@@ -207,8 +207,12 @@ def test_merge_and_reject_update_candidate_links(tmp_path) -> None:
     config = get_config().model_copy(update={"paths": Paths(data=tmp_path / "data", cache=tmp_path / "cache",
                                                              outputs=tmp_path / "outputs")})
     ids = [f"candidate-{i}" for i in range(6)]
-    manifest = pd.DataFrame([{"event_id": event, "id": event, "path": f"{event}.wav", "site_id": None,
-                              "habitat": None, "modality": "audio", "quality_flags": []} for event in ids])
+    manifest = pd.DataFrame([{
+        "event_id": event, "id": event, "path": f"{event}.wav", "modality": "audio", "label": None,
+        "split": "unlabeled", "site_id": None, "timestamp": None, "lat": None, "lon": None,
+        "altitude_m": None, "habitat": None, "season": None, "source_dataset": "fixture:review",
+        "synthetic_pairing": False, "quality_flags": [],
+    } for event in ids])
     coordinates = pd.DataFrame({"event_id": ids, "x": np.arange(6, dtype=float), "y": 0.0, "has_audio": True,
                                 "has_image": False, "state": "novel", "cluster_id": [0] * 3 + [1] * 3})
     predictions = {

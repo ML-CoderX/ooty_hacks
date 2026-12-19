@@ -14,7 +14,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from filelock import FileLock
 
-from . import audio, classify, cluster, ecology, evaluate, explain, noise, stub as fixtures, vision
+from . import audio, classify, ecology, evaluate, explain, noise, stub as fixtures, vision
 from .adaption_stage import AdaptionStage
 from .adaption_knowledge import run_species_knowledge
 from .config import ProjectConfig, get_config
@@ -140,6 +140,8 @@ def stage_cluster(config: ProjectConfig, stub: bool) -> Path:
         if stub:
             linked, groups = fixtures.fixture_clusters(predictions, manifest, config.seed)
         else:
+            from . import cluster
+
             linked, groups = cluster.cluster_events(predictions, manifest, config)
         save_json(path, {"stub": stub, "clusters": [item.model_dump(
             mode="json", exclude={"adaption_profile"} if item.adaption_profile is None else set(),
@@ -151,12 +153,13 @@ def stage_cluster(config: ProjectConfig, stub: bool) -> Path:
 def stage_explain(config: ProjectConfig, stub: bool) -> Path:
     """Read clustered decisions and publish final prediction JSON and CSV."""
     manifest = _load_manifest(config, stub)
-    payload = _artifact(_output(config, "stages/predictions.clustered.json"), stub)
-    predictions = validate_predictions(payload["predictions"])
-    explained = fixtures.fixture_explanations(predictions) if stub else explain.explain_events(
-        predictions, manifest, config,
-    )
-    json_path, _ = save_predictions(explained, config.paths.outputs, stub=stub)
+    cluster_path = _output(config, "clusters.json")
+    with FileLock(str(cluster_path) + ".lock", timeout=60):
+        payload = _artifact(_output(config, "stages/predictions.clustered.json"), stub)
+        predictions = validate_predictions(payload["predictions"])
+        clusters = [ClusterRecord.model_validate(group) for group in _artifact(cluster_path, stub)["clusters"]]
+        explained = explain.explain_events(predictions, manifest, config, clusters=clusters, stub=stub)
+        json_path, _ = save_predictions(explained, config.paths.outputs, stub=stub)
     return json_path
 
 

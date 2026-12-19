@@ -160,6 +160,29 @@ class ConflictDetails(Contract):
     resolution: Literal["ambiguous", "kept_with_penalty", "separate_subjects", "open_set_abstention"]
 
 
+class NoveltyEvidence(Contract):
+    """The per-media gate observation behind an event's open-set decision."""
+
+    record_id: Nonempty
+    modality: Modality
+    candidate_class: Nonempty
+    score: Probability
+    threshold: Probability
+    reason_code: Nonempty
+    knn_distance: Annotated[float, Field(ge=0)] | None = None
+
+
+class ExplanationInputs(Contract):
+    """Optional upstream evidence that cannot be recovered from a pooled score."""
+
+    novelty_gates: list[NoveltyEvidence] = Field(default_factory=list)
+    image_animal_probability: Probability | None = None
+    ecology_components: dict[Literal["habitat", "altitude", "season", "time"], Probability] = Field(default_factory=dict)
+    weight_drivers: dict[Modality, Literal["audio_snr_db", "audio_biological_fraction",
+                                             "image_blur", "image_occlusion", "image_brightness"]] = Field(default_factory=dict)
+    human_confirmed: bool = False
+
+
 class Prediction(Contract):
     """One schema-valid decision per event."""
 
@@ -183,6 +206,8 @@ class Prediction(Contract):
     conflict_details: ConflictDetails | None = None
     eco_surprise: bool = False
     ecology_flags: list[Nonempty] = Field(default_factory=list)
+    explanation_inputs: ExplanationInputs = Field(default_factory=ExplanationInputs)
+    evidence_breakdown: dict[str, Any] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def check_event(self) -> Prediction:

@@ -19,7 +19,7 @@ from .audio_signal import audio_quality, iter_windows, load_audio
 from .config import ROOT, ProjectConfig
 from .fusion import MODALITIES, ModalitySignal, Reliability, ReliabilityExample, fit_reliability, ranked
 from .logging_utils import get_logger
-from .schema import Evidence, ManifestRow, Modality, Quality, State, atomic_write, save_json, validate_manifest
+from .schema import Evidence, ManifestRow, Modality, NoveltyEvidence, Quality, State, atomic_write, save_json, validate_manifest
 from .vision_signal import blur_score, image_views, load_image, pixel_quality
 
 if TYPE_CHECKING:
@@ -39,6 +39,8 @@ class Observation:
     signal: ModalitySignal
     quality: Quality
     evidence: Evidence = field(default_factory=lambda: Evidence(audio_segments=[], image_boxes=[]))
+    novelty_gate: NoveltyEvidence | None = None
+    image_animal_probability: float | None = None
 
 
 def _by_id(path: Path) -> dict[str, dict]:
@@ -116,6 +118,7 @@ def collect_observations(
             decision = decisions.loc[row.id]
             if pd.isna(decision["state"]):
                 continue
+            animal_probability = None
             if modality == "audio":
                 raw = audio_quality_rows.get(row.id, {})
                 summary = audio_evidence.get(row.id, {}) if not config.holdout_species else {}
@@ -131,11 +134,21 @@ def collect_observations(
                 quality = Quality(audio_snr_db=None, image_blur=sharpness, image_occlusion=_number(raw.get("occlusion")),
                                   image_brightness=_number(raw.get("brightness")))
                 examples = raw.get("evidence") or {}
+                animal_probability = _number(raw.get("zero_shot_p_animal" if config.holdout_species else "p_animal"))
             evidence = Evidence(audio_segments=examples.get("audio_segments", []),
                                 image_boxes=examples.get("image_boxes", []))
+            score = _number(decision["novelty_score"])
+            gate_evidence = None
+            if score is not None and isinstance(decision["predicted_class"], str):
+                gate_evidence = NoveltyEvidence(
+                    record_id=row.id, modality=modality, candidate_class=decision["predicted_class"],
+                    score=score, threshold=decision["threshold"], reason_code=decision["reason_code"],
+                    knn_distance=_number(decision["knn_cosine"]),
+                )
             results.append(Observation(
                 row, ModalitySignal(probs.loc[row.id].dropna().to_dict(),
-                                    _number(decision["novelty_score"]) or 0.0, State(decision["state"])), quality, evidence,
+                                    score or 0.0, State(decision["state"])), quality, evidence, gate_evidence,
+                animal_probability,
             ))
     return results, heads
 

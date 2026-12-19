@@ -366,6 +366,7 @@ def discover(
         base, a, b, present, widths = _event_features(manifest, ids, config, embeddings, compare_ssl or use_ssl)
         available = present.any(axis=1)
         pool = np.array([event not in excluded_events and prior[event].state is not State.NOISE
+                         and not prior[event].explanation_inputs.human_confirmed
                          and prior[event].explanation != "human_confirmed"
                          and (prior[event].state in (State.NOVEL, State.AMBIGUOUS) or event in unlabeled)
                          for event in ids], dtype=bool) & available

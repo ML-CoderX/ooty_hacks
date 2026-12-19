@@ -100,6 +100,19 @@ The ecological prior multiplies the pooled posterior by `(floor + (1 - floor) * 
 
 The ablation uses the same paired, labeled known test events for every row. The dropout run draws disjoint audio and image removal groups. `outputs/metrics.json` labels simulated scores and contains the ablation, dropout metrics and conflict examples. `outputs/diversity_report.json` contains observed counts, richness, Shannon diversity and site-level species co-occurrence. Fixture output describes the simulation.
 
+## Explanations and investigation queue
+
+```bash
+python -m src.pipeline --stub
+python -m src.pipeline --stage explain
+```
+
+Use `--stub --stage explain` to regenerate explanations from existing stub artifacts. Run the non-stub command after real prediction and clustering artifacts are available. The same deterministic templates render both modes. Each prediction includes an `evidence_breakdown` with the raw numeric evidence and `numeric_mentions` that map character ranges in the explanation to the corresponding fields and display precision. Gate scores and thresholds are recorded per modality. The explanation reports fused novelty separately.
+
+The investigation score is `0.35 * novelty + 0.25 * cluster_support + 0.15 * evidence_quality + 0.15 * eco_unusualness + 0.10 * recurrence`. Novelty uses the event score. Cluster support divides `log(1 + size)` by `log(1 + largest eligible size)`. Recurrence divides the combined counts of distinct sites and calendar days by the largest eligible total. Singletons and unclustered observations contribute zero to both cluster terms. Evidence quality averages available quality measurements from modalities with fusion weight at least 0.25. It contributes zero when no measurements are available. Ecological unusualness is `1 - plausibility` for a confident ecological surprise and 0.5 otherwise.
+
+Noise and environmental-artifact events retain their prediction and explanation with priority zero. The review queue in `outputs/investigation_queue.csv` contains eligible events in descending priority order and lists their largest evidence contributions.
+
 ## Audio and background separation
 
 ```bash
