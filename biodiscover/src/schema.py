@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import pandas as pd
+import pyarrow as pa
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Nonempty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -21,6 +22,18 @@ Probability = Annotated[float, Field(ge=0, le=1)]
 Modality = Literal["audio", "image"]
 Split = Literal["train", "val", "test", "unlabeled"]
 NOISE_LABEL = "__noise__"
+MANIFEST_ARROW_SCHEMA = pa.schema([
+    ("id", pa.string()), ("event_id", pa.string()), ("modality", pa.string()), ("path", pa.string()),
+    ("label", pa.string()), ("split", pa.string()), ("site_id", pa.string()),
+    ("timestamp", pa.timestamp("us", tz="UTC")), ("lat", pa.float64()), ("lon", pa.float64()),
+    ("altitude_m", pa.float64()), ("habitat", pa.string()), ("season", pa.string()),
+    ("source_dataset", pa.string()), ("synthetic_pairing", pa.bool_()), ("quality_flags", pa.list_(pa.string())),
+])
+
+
+def is_noise_label(label: str | None) -> bool:
+    """Recognize both legacy background labels and named noise classes."""
+    return label is not None and (label == NOISE_LABEL or label.startswith("noise:"))
 
 
 class State(str, Enum):

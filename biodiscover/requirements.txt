@@ -24,3 +24,4 @@ datasets==4.4.1
 huggingface_hub==0.34.4
 kaggle==1.7.4.5
 pillow==11.3.0
+requests==2.32.5

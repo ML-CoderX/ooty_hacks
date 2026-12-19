@@ -99,6 +99,7 @@ class ProjectConfig(Contract):
     audio: AudioSettings
     vision: VisionSettings
     modality_dropout: ModalityDropout
+    holdout_species: list[Nonempty] = Field(default_factory=list)
 
 
 @lru_cache(maxsize=1)

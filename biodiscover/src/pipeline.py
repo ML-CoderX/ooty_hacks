@@ -1,0 +1,205 @@
+"""Run the file-based Biodiscover stages or their synthetic fixture equivalents."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Callable
+from pathlib import Path
+from time import perf_counter
+from typing import Any
+
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from . import audio, classify, cluster, evaluate, explain, stub as fixtures, vision
+from .config import ProjectConfig, get_config
+from .ingest.build import build_dataset
+from .logging_utils import configure_logging, get_logger
+from .schema import (
+    MANIFEST_ARROW_SCHEMA, ClusterRecord, Prediction, atomic_write, save_json, save_predictions, validate_manifest,
+    validate_predictions,
+)
+
+LOG = get_logger(__name__)
+STAGES = ("ingest", "embed", "train", "predict", "cluster", "explain", "evaluate")
+
+
+def _output(config: ProjectConfig, name: str) -> Path:
+    return config.paths.outputs / name
+
+
+def _artifact(path: Path, stub: bool) -> dict[str, Any]:
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing stage artifact {path}. Run its producer stage first.")
+    with path.open(encoding="utf-8") as handle:
+        payload = json.load(handle)
+    if not isinstance(payload, dict) or payload.get("stub") is not stub:
+        raise ValueError(f"Artifact mode mismatch at {path}. Use matching --stub flags for all stages.")
+    return payload
+
+
+def _load_manifest(config: ProjectConfig, stub: bool) -> pd.DataFrame:
+    path = config.paths.manifest
+    if not path.is_file():
+        raise FileNotFoundError(f"Missing manifest {path}. Run the ingest stage first.")
+    table = pq.read_table(path)
+    if (table.schema.metadata or {}).get(b"stub", b"false") != str(stub).lower().encode():
+        raise ValueError(f"Manifest mode mismatch at {path}. Run ingest with the matching --stub flag.")
+    frame = table.to_pandas()
+    validate_manifest(frame)
+    return frame
+
+
+def stage_ingest(config: ProjectConfig, stub: bool, *, dataset: str | None, holdout_species: int) -> Path:
+    """Build and validate the Parquet manifest."""
+    if stub:
+        manifest = fixtures.generate_manifest(config, holdout_species)
+    else:
+        if not dataset:
+            raise ValueError("Provide --dataset for real ingestion or use --stub.")
+        path, _ = build_dataset(config, dataset, holdout_count=holdout_species)
+        return path
+    validated = validate_manifest(manifest)
+    table = pa.Table.from_pylist([item.model_dump() for item in validated], schema=MANIFEST_ARROW_SCHEMA)
+    metadata = {**(table.schema.metadata or {}), b"stub": str(stub).lower().encode()}
+    path = config.paths.manifest
+    atomic_write(path, lambda temporary: pq.write_table(table.replace_schema_metadata(metadata), temporary))
+    LOG.info("Manifest has %s media rows", len(validated))
+    return path
+
+
+def stage_embed(config: ProjectConfig, stub: bool) -> Path:
+    """Read the manifest and populate the configured embedding cache."""
+    manifest = _load_manifest(config, stub)
+    if stub:
+        return fixtures.embed_manifest(manifest, config)
+    for modality, embed in (("audio", audio.embed_audio), ("image", vision.embed_images)):
+        rows = manifest[manifest["modality"] == modality]
+        if not rows.empty:
+            embed(rows, config)
+    return config.paths.embeddings
+
+
+def stage_train(config: ProjectConfig, stub: bool) -> Path:
+    """Read the manifest and cache model heads or the fixture label roster."""
+    manifest = _load_manifest(config, stub)
+    if stub:
+        return fixtures.train_fixture(manifest, config)
+    classify.train_heads(manifest, config)
+    return config.paths.heads
+
+
+def _save_stage_predictions(path: Path, predictions: list[Prediction], stub: bool) -> None:
+    items = validate_predictions(predictions)
+    save_json(path, {"stub": stub, "predictions": [item.model_dump(mode="json") for item in items]})
+
+
+def stage_predict(config: ProjectConfig, stub: bool) -> Path:
+    """Read trained artifacts and save preliminary event decisions."""
+    manifest = _load_manifest(config, stub)
+    if stub:
+        head = _artifact(config.paths.heads / "stub.json", stub)
+        predictions = fixtures.fixture_predictions(manifest, head["species"], config.seed)
+    else:
+        predictions = classify.predict_events(manifest, config)
+    if {item.event_id for item in predictions} != set(manifest["event_id"]):
+        raise ValueError("Predictions must cover every manifest event exactly once")
+    path = _output(config, "stages/predictions.raw.json")
+    _save_stage_predictions(path, predictions, stub)
+    return path
+
+
+def stage_cluster(config: ProjectConfig, stub: bool) -> Path:
+    """Read preliminary predictions and publish candidate groups and cluster links."""
+    manifest = _load_manifest(config, stub)
+    payload = _artifact(_output(config, "stages/predictions.raw.json"), stub)
+    predictions = validate_predictions(payload["predictions"])
+    if stub:
+        linked, groups = fixtures.fixture_clusters(predictions, manifest, config.seed)
+    else:
+        linked, groups = cluster.cluster_events(predictions, manifest, config)
+    path = _output(config, "clusters.json")
+    save_json(path, {"stub": stub, "clusters": [item.model_dump(mode="json") for item in groups]})
+    _save_stage_predictions(_output(config, "stages/predictions.clustered.json"), linked, stub)
+    return path
+
+
+def stage_explain(config: ProjectConfig, stub: bool) -> Path:
+    """Read clustered decisions and publish final prediction JSON and CSV."""
+    manifest = _load_manifest(config, stub)
+    payload = _artifact(_output(config, "stages/predictions.clustered.json"), stub)
+    predictions = validate_predictions(payload["predictions"])
+    explained = fixtures.fixture_explanations(predictions) if stub else explain.explain_events(
+        predictions, manifest, config,
+    )
+    json_path, _ = save_predictions(explained, config.paths.outputs, stub=stub)
+    return json_path
+
+
+def stage_evaluate(config: ProjectConfig, stub: bool) -> Path:
+    """Read the final artifacts and publish the evaluator's metrics JSON."""
+    manifest = _load_manifest(config, stub)
+    payload = _artifact(_output(config, "predictions.json"), stub)
+    predictions = validate_predictions(payload["predictions"])
+    cluster_payload = _artifact(_output(config, "clusters.json"), stub)
+    groups = [ClusterRecord.model_validate(item) for item in cluster_payload["clusters"]]
+    metrics = fixtures.fixture_metrics(predictions) if stub else evaluate.evaluate_predictions(
+        predictions, groups, manifest, config,
+    )
+    path = _output(config, "metrics.json")
+    save_json(path, {**metrics, "stub": stub})
+    config.paths.figures.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def run_pipeline(
+    config: ProjectConfig, *, stub: bool = False, dataset: str | None = None,
+    skip_embed: bool = False, holdout_species: int = 0, stage: str | None = None,
+) -> None:
+    """Execute the requested stage or all stages in dependency order."""
+    if holdout_species < 0:
+        raise ValueError("--holdout-species must be nonnegative")
+    if stage is not None and stage not in STAGES:
+        raise ValueError(f"Unknown stage {stage!r}")
+    if stage == "embed" and skip_embed:
+        raise ValueError("--skip-embed cannot be combined with --stage embed")
+    if stage not in (None, "ingest") and holdout_species:
+        raise ValueError("--holdout-species applies to ingestion")
+    operations: dict[str, Callable[..., Path]] = {
+        "embed": stage_embed, "train": stage_train, "predict": stage_predict,
+        "cluster": stage_cluster, "explain": stage_explain, "evaluate": stage_evaluate,
+    }
+    start = perf_counter()
+    for name in (stage,) if stage else STAGES:
+        if name == "embed" and skip_embed:
+            LOG.info("embed skipped by request")
+            continue
+        if name == "ingest":
+            path = stage_ingest(config, stub, dataset=dataset, holdout_species=holdout_species)
+        else:
+            path = operations[name](config, stub)
+        LOG.info("%s -> %s", name, path)
+    LOG.info("Completed %s in %.2f s (stub=%s)", stage or "pipeline", perf_counter() - start, stub)
+
+
+def main() -> None:
+    """Parse flags and run the selected stage or pipeline."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stub", action="store_true", help="Use deterministic synthetic data and outputs")
+    parser.add_argument("--dataset", metavar="NAME", help="Registered ingestion adapter")
+    parser.add_argument("--skip-embed", action="store_true", help="Skip embedding and reuse existing cache")
+    parser.add_argument("--holdout-species", type=int, default=0, metavar="N", help="Number of withheld species")
+    parser.add_argument("--stage", choices=STAGES, help="Run a single stage using existing artifacts")
+    args = parser.parse_args()
+    configure_logging()
+    try:
+        run_pipeline(get_config(), **vars(args))
+    except (ValueError, OSError, KeyError, NotImplementedError) as exc:
+        LOG.error("%s", exc)
+        raise SystemExit(1) from exc
+
+
+if __name__ == "__main__":
+    main()

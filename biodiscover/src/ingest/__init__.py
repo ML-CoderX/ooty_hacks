@@ -1,8 +1,18 @@
 """Registry for dataset adapters."""
 
 from .base import DatasetAdapter
+from .birdclef import BirdCLEFAdapter
+from .camera_trap import CameraTrapAdapter
+from .esc50 import ESC50Adapter
+from .organizer import OrganizerAdapter
 
-_ADAPTERS: dict[str, type[DatasetAdapter]] = {}
+_ADAPTERS: dict[str, type[DatasetAdapter]] = {
+    "birdclef": BirdCLEFAdapter,
+    "esc50": ESC50Adapter,
+    "camera_trap": CameraTrapAdapter,
+    "ena24": CameraTrapAdapter,
+    "organizer": OrganizerAdapter,
+}
 
 
 def register_adapter(name: str, adapter: type[DatasetAdapter]) -> None:

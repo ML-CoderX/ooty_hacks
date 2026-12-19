@@ -1,6 +1,8 @@
 /.venv/
 /data/*
 !/data/.gitkeep
+!/data/species_map.csv
+!/data/label_synonyms.csv
 /cache/embeddings/*
 !/cache/embeddings/.gitkeep
 /cache/heads/*

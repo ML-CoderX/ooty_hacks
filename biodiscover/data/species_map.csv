@@ -1,0 +1,13 @@
+demo_species,audio_label,image_label,taxon_group,habitat_hint
+demo-crow,houcro1,american crow,bird,woodland
+demo-ground-bird,grejun2,chicken,bird,scrub
+demo-large-bird,compea,wild turkey,bird,grassland
+demo-woodland-bird,bkcbul1,bird,bird,woodland
+demo-forest-edge,rewbul,red fox,mixed,woodland
+demo-grassland-edge,indrob1,grey fox,mixed,grassland
+demo-riparian,comkin1,northern raccoon,mixed,riparian
+demo-scrub,commyn,virginia opossum,mixed,scrub
+demo-montane-forest,whbbul2,american black bear,mixed,montane forest
+demo-meadow,eaywag1,white-tailed deer,mixed,grassland
+demo-understory,insbab1,eastern gray squirrel,mixed,woodland
+demo-shrub-edge,comtai1,eastern cottontail,mixed,scrub

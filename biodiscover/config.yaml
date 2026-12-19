@@ -1,4 +1,5 @@
 seed: 42
+holdout_species: []
 paths:
   data: data
   cache: cache
