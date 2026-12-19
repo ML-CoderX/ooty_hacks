@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 from time import perf_counter
 
@@ -51,6 +52,8 @@ def _draw_figures(metrics: dict, plots: list[dict], folder: Path) -> None:
 
     def save(name, figure):
         try:
+            if metrics["system"]["fixture"]:
+                figure.text(0.99, 0.008, "Synthetic fixture", ha="right", va="bottom", color="#586474", fontsize=8)
             atomic_write(folder / f"{name}.png", lambda path: figure.savefig(path, dpi=150))
         finally:
             plt.close(figure)
@@ -155,7 +158,7 @@ def _draw_figures(metrics: dict, plots: list[dict], folder: Path) -> None:
         reliability = name == "reliability_diagram"
         for i, draw in enumerate(plots, 1):
             data = draw["reliability"]
-            if data:
+            if data and (reliability or data.get("curve")):
                 if reliability:
                     axis.plot(data["confidence"], data["accuracy"], "o-", label=f"Draw {i}")
                 else:
@@ -170,10 +173,11 @@ def _draw_figures(metrics: dict, plots: list[dict], folder: Path) -> None:
                  xlabel="Mean confidence" if reliability else "Coverage", ylabel="Accuracy", xlim=(0, 1), ylim=(0, 1.04))
         save(name, figure)
 
-    coordinates = [draw["coordinates"] for draw in plots if draw["coordinates"] is not None]
+    coordinates = [(number, draw["coordinates"]) for number, draw in enumerate(plots, 1)
+                   if draw["coordinates"] is not None]
     figure, axes = plt.subplots(1, max(1, len(coordinates)), figsize=(5 * max(1, len(coordinates)), 4),
                                squeeze=False, layout="constrained")
-    for index, (axis, points) in enumerate(zip(axes.flat, coordinates), 1):
+    for axis, (index, points) in zip(axes.flat, coordinates):
         for cluster, rows in points.dropna(subset=["x", "y"]).groupby("cluster_id"):
             axis.scatter(rows["x"], rows["y"], s=10, alpha=0.68,
                          color="#b8c1c7" if cluster == -1 else plt.get_cmap("tab20")(int(cluster) % 20))
@@ -214,9 +218,22 @@ def metrics_markdown(report: dict) -> str:
             yield from flatten(item, (*path, name))
 
     for heading, section in zip(headings, SECTIONS):
-        lines.extend([f"## {heading}", "", "| Metric | Value | SD | Draws | Samples | Split |",
+        lines.extend([f"## {heading}", ""])
+        data = report[section]
+        if section == "multimodal_integration":
+            lines.extend(["| Ablation | Top-1 | Top-1 SD | Macro F1 | Balanced accuracy | Draws | Samples |",
+                          "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
+            for arm in ARMS:
+                row = data["ablations"][arm]
+                accuracy = row["top_1"]
+                lines.append(f"| {arm.replace('_', ' ')} | {_format(accuracy['value'])} | {_format(accuracy['std'])} | "
+                             f"{_format(row['macro_f1']['value'])} | {_format(row['balanced_accuracy']['value'])} | "
+                             f"{accuracy['n']} | {accuracy['n_samples']} |")
+            lines.append("")
+            data = {key: value for key, value in data.items() if key != "ablations"}
+        lines.extend(["| Metric | Value | SD | Draws | Samples | Split |",
                       "| --- | ---: | ---: | ---: | ---: | --- |"])
-        for name, item in flatten(report[section]):
+        for name, item in flatten(data):
             lines.append(f"| {name} | {_format(item['value'])} | {_format(item.get('std'))} | "
                          f"{item['n']} | {item['n_samples']} | {item['split']} |")
         lines.append("")
@@ -231,14 +248,42 @@ def validate_report(outputs: Path) -> dict:
     if tuple(report) != SECTIONS or any(not isinstance(report[key], dict) for key in SECTIONS):
         raise ValueError("Metrics report must contain the seven grading sections and adaptation")
 
+    required = (
+        [f"known_species_recognition.{mode}.{key}" for mode in ("audio_only", "image_only", "fused")
+         for key in ("top_1", "top_5", "macro_f1", "balanced_accuracy", "confusion_matrix")]
+        + [f"unknown_detection.{key}" for key in
+           ("auroc", "aupr", "recall_at_5pct_fpr", "precision_at_5pct_fpr", "four_state_confusion_matrix")]
+        + [f"multimodal_integration.ablations.{arm}.top_1" for arm in ARMS]
+        + [f"multimodal_integration.dropout.drop_{modality}_{percent}.top_1"
+           for modality in ("audio", "image") for percent in (0, 15, 30, 50)]
+        + [f"noise_and_uncertainty.degradation.{kind}.{level}.macro_f1"
+           for kind, levels in LEVELS.items() for level in levels]
+        + ["noise_and_uncertainty.ece", "noise_and_uncertainty.confidence_error_auroc",
+           "noise_and_uncertainty.selective_prediction",
+           "clustering_quality.without_ssl.ari", "clustering_quality.with_ssl.ari",
+           "clustering_quality.injected_artifact_caught", "explainability.consistency_pass_rate",
+           "explainability.investigation_queue.hidden_share_top_50", "system.events_processed",
+           "system.reproducibility_check", "adaptation.forgetting_delta_points", "adaptation.new_class_accuracy_after"]
+    )
+    for dotted in required:
+        node = report
+        for key in dotted.split("."):
+            node = node.get(key, {}) if isinstance(node, dict) else {}
+        if not isinstance(node, dict) or "value" not in node:
+            raise ValueError(f"Metrics report is missing {dotted}")
+
     def check(node):
         if isinstance(node, list):
             for item in node:
                 check(item)
         elif isinstance(node, dict):
-            if "value" in node:
-                if not {"n_samples", "split", "seed", "timestamp", "n"} <= node.keys() or node["n_samples"] < 0:
+            if "value" in node and ("n_samples" in node or not isinstance(node["value"], dict)):
+                if (not {"n_samples", "split", "seed", "timestamp", "n"} <= node.keys()
+                        or any(type(node[key]) is not int or node[key] < 0 for key in ("n_samples", "seed", "n"))
+                        or not isinstance(node["split"], str) or not node["split"]):
                     raise ValueError("Metric is missing sample or provenance metadata")
+                if not isinstance(node["timestamp"], str) or datetime.fromisoformat(node["timestamp"]).tzinfo is None:
+                    raise ValueError("Metric timestamps must include a timezone")
             else:
                 for value in node.values():
                     check(value)

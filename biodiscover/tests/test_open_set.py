@@ -252,3 +252,21 @@ def test_event_inference_uses_both_calibrated_heads(cached_demo) -> None:
     assert all(item.top_k_fused == item.top_k_final for item in paired)
     assert all(sum(item.modality_weights.model_dump().values()) == pytest.approx(1) for item in paired)
     assert (config.paths.models / "fusion_reliability.json").is_file()
+
+
+def test_grading_report_refits_three_holdouts_and_validates_figures(cached_demo, tmp_path):
+    from src.evaluate import run_grading
+    from src.evaluation_figures import validate_report
+
+    config, _ = cached_demo
+    paths = config.paths.model_copy(update={"outputs": tmp_path / "grading"})
+    config = config.model_copy(update={"paths": paths})
+    report = run_grading(config, fast=True)
+    assert report["system"]["status"] == "fixture"
+    assert report["system"]["draws_scored"]["value"] == 3
+    assert report["system"]["reproducibility_check"]["value"] is True
+    assert report["known_species_recognition"]["fused"]["top_1"]["n"] == 3
+    assert report["unknown_detection"]["auroc"]["n"] == 3
+    assert report["clustering_quality"]["injected_artifact_caught"]["value"] is True
+    assert report["noise_and_uncertainty"]["degradation"]["audio_snr"]["5"]["top_1"]["value"] is None
+    assert validate_report(paths.outputs) == report

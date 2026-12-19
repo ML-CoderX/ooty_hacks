@@ -19,6 +19,7 @@ from src.adapt import promote_cluster
 from src.classify import MODALITIES, load_embeddings, load_head, predict_events, save_head
 from src.cluster import discover, save_coordinates
 from src.config import ProjectConfig, get_config
+from src.evaluate import publish_adaptation_diagnostics
 from src.novelty import load_gate, save_gate
 from src.schema import State, atomic_write, save_json, save_predictions
 
@@ -55,7 +56,7 @@ def _plot(table: pd.DataFrame, path: Path, fixture: bool) -> None:
     axis.spines[["top", "right"]].set_visible(False)
     axis.legend(loc="upper center", ncols=2)
     try:
-        atomic_write(path, lambda temporary: figure.savefig(temporary, dpi=160))
+        atomic_write(path, lambda temporary: figure.savefig(temporary, dpi=150))
     finally:
         plt.close(figure)
 
@@ -117,42 +118,15 @@ def run_demo(config: ProjectConfig) -> dict:
         old_truth = hidden_event_labels(manifest.loc[manifest["event_id"].isin(reserved)], sorted(old_classes))
         new_test = sorted(event for event in reserved if truth.get(event) == name)
 
-        def top1(predictions) -> float | None:
-            if not old_truth:
-                return None
-            return sum(bool(predictions[event].top_k and predictions[event].top_k[0].species == label)
-                       for event, label in old_truth.items()) / len(old_truth)
-
-        def accepted(predictions) -> int:
-            return sum(predictions[event].state == State.KNOWN and predictions[event].species == name for event in new_test)
-
-        old_before, old_after = top1(baseline), top1(scored)
-        new_before, new_after = accepted(baseline), accepted(scored)
-        delta = None if old_before is None else 100 * (old_after - old_before)
-        table = pd.DataFrame([
-            {"metric": "old_class_top1", "before": old_before, "after": old_after, "samples": len(old_truth)},
-            {"metric": "new_class_known", "before": new_before / len(new_test), "after": new_after / len(new_test),
-             "samples": len(new_test)},
-        ])
-        print(f"Known decisions on reserved {name} samples increased from {new_before} to {new_after} of {len(new_test)}")
-        print("Old-class top-1 change " + ("unmeasured" if delta is None else f"{delta:+.2f} percentage points"))
-        print(table.to_string(index=False))
-        report = {"fixture": fixture, "heldout_species": list(pair), "promoted_species": name,
-                  "manifest_sha256": hashlib.sha256(config.paths.manifest.read_bytes()).hexdigest(),
-                  "cluster_id": candidate.cluster_id, "novel_before_promotion": novel, "cluster_status": "promoted",
-                  "known_after_promotion": new_after, "forgetting_delta_points": delta,
-                  "meets_acceptance": new_after > new_before and delta is not None and abs(delta) < 2,
-                  "reserved_test_event_ids": sorted(reserved), "measurements": table.to_dict(orient="records"),
-                  "promotion": promotion}
-        for row in report["measurements"]:
-            for key in ("before", "after"):
-                if pd.isna(row[key]):
-                    row[key] = None
         output = config.paths.outputs / "adaptation_demo"
         for item in ("clusters.json", "embedding_2d.parquet", "adaptation_log.json", "predictions.json", "predictions.csv"):
             atomic_write(output / item, lambda path: path.write_bytes((root / item).read_bytes()))
-        atomic_write(config.paths.outputs / "adaptation_before_after.csv", lambda path: table.to_csv(path, index=False))
-        save_json(config.paths.outputs / "adaptation_before_after.json", report)
+        report, table = publish_adaptation_diagnostics(config, baseline, scored, old_truth, new_test, name, {
+            "fixture": fixture, "heldout_species": list(pair),
+            "manifest_sha256": hashlib.sha256(config.paths.manifest.read_bytes()).hexdigest(),
+            "cluster_id": candidate.cluster_id, "novel_before_promotion": novel, "cluster_status": "promoted",
+            "reserved_test_event_ids": sorted(reserved), "promotion": promotion,
+        })
         _plot(table, config.paths.figures / "adaptation_before_after.png", fixture)
         return report
 

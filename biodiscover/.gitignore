@@ -12,6 +12,8 @@
 !/cache/embeddings/.gitkeep
 /cache/heads/*
 /outputs/*
+/outputs_live/
+/outputs_live.lock
 !/outputs/figures/
 /outputs/figures/*
 !/outputs/figures/.gitkeep

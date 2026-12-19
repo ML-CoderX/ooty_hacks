@@ -19,7 +19,7 @@ from .audio_signal import audio_quality, iter_windows, load_audio
 from .config import ROOT, ProjectConfig
 from .fusion import MODALITIES, ModalitySignal, Reliability, ReliabilityExample, fit_reliability, ranked
 from .logging_utils import get_logger
-from .schema import Evidence, ManifestRow, Modality, NoveltyEvidence, Quality, State, atomic_write, save_json, validate_manifest
+from .schema import Evidence, ImageFrameEvidence, ManifestRow, Modality, NoveltyEvidence, Quality, State, atomic_write, save_json, validate_manifest
 from .vision_signal import blur_score, image_views, load_image, pixel_quality
 
 if TYPE_CHECKING:
@@ -41,6 +41,7 @@ class Observation:
     evidence: Evidence = field(default_factory=lambda: Evidence(audio_segments=[], image_boxes=[]))
     novelty_gate: NoveltyEvidence | None = None
     image_animal_probability: float | None = None
+    image_frame: ImageFrameEvidence | None = None
 
 
 def _by_id(path: Path) -> dict[str, dict]:
@@ -122,6 +123,7 @@ def collect_observations(
             if pd.isna(decision["state"]):
                 continue
             animal_probability = None
+            image_frame = None
             if modality == "audio":
                 raw = audio_quality_rows.get(row.id, {})
                 summary = audio_evidence.get(row.id, {}) if not config.holdout_species else {}
@@ -138,6 +140,11 @@ def collect_observations(
                                   image_brightness=_number(raw.get("brightness")))
                 examples = raw.get("evidence") or {}
                 animal_probability = _number(raw.get("zero_shot_p_animal" if config.holdout_species else "p_animal"))
+                image_frame = ImageFrameEvidence(
+                    record_id=row.id, animal_probability=animal_probability, blur=quality.image_blur,
+                    occlusion=quality.image_occlusion,
+                    empty=(row.id in cache.noise_ids) if animal_probability is not None or row.id in cache.noise_ids else None,
+                )
             evidence = Evidence(audio_segments=examples.get("audio_segments", []),
                                 image_boxes=examples.get("image_boxes", []))
             score = _number(decision["novelty_score"])
@@ -151,7 +158,7 @@ def collect_observations(
             results.append(Observation(
                 row, ModalitySignal(probs.loc[row.id].dropna().to_dict(),
                                     score or 0.0, State(decision["state"])), quality, evidence, gate_evidence,
-                animal_probability,
+                animal_probability, image_frame,
             ))
     return results, heads
 

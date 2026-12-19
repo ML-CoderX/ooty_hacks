@@ -13,7 +13,7 @@ from .config import ProjectConfig
 from .ecology import EcologyPrior, event_context
 from .fusion import MODALITIES, Fused, ModalitySignal, Reliability, combine_modalities, modality_weights, quality_features, ranked
 from .fusion_inputs import AUDIO_FEATURES, IMAGE_FEATURES, Observation
-from .schema import Evidence, ExplanationInputs, ManifestRow, Modality, NoveltyEvidence, Prediction, Quality, State, validate_manifest
+from .schema import Evidence, ExplanationInputs, ImageFrameEvidence, ManifestRow, Modality, NoveltyEvidence, Prediction, Quality, State, validate_manifest
 
 
 @dataclass(frozen=True)
@@ -26,6 +26,7 @@ class Event:
     evidence: dict[Modality, Evidence]
     novelty_gates: list[NoveltyEvidence] = field(default_factory=list)
     image_animal_probability: float | None = None
+    image_frames: list[ImageFrameEvidence] = field(default_factory=list)
 
 
 def group_events(manifest: pd.DataFrame, observations: Sequence[Observation]) -> dict[str, Event]:
@@ -37,9 +38,10 @@ def group_events(manifest: pd.DataFrame, observations: Sequence[Observation]) ->
     events = {}
     for event, rows in by_event.items():
         signals, quality, evidence = {}, {}, {}
-        gates, animal_probabilities = [], []
+        gates, animal_probabilities, image_frames = [], [], []
         for modality, features in (("audio", AUDIO_FEATURES), ("image", IMAGE_FEATURES)):
             used = [by_media[row.id] for row in rows if row.modality == modality and row.id in by_media]
+            image_frames.extend(obs.image_frame for obs in used if obs.image_frame is not None)
             active = [obs for obs in used if obs.signal.state != State.NOISE and obs.signal.probabilities]
             gates.extend(obs.novelty_gate for obs in (active or used) if obs.novelty_gate is not None)
             animal_probabilities.extend(obs.image_animal_probability for obs in (active or used)
@@ -63,7 +65,7 @@ def group_events(manifest: pd.DataFrame, observations: Sequence[Observation]) ->
                 image_boxes=[item for obs in active or used for item in obs.evidence.image_boxes],
             )
         events[event] = Event(rows, signals, Quality(**quality), evidence, gates,
-                              mean(animal_probabilities) if animal_probabilities else None)
+                              mean(animal_probabilities) if animal_probabilities else None, image_frames)
     return events
 
 
@@ -106,6 +108,7 @@ def event_prediction(event_id: str, event: Event, reliability: Reliability, prio
         explanation_inputs=ExplanationInputs(
             novelty_gates=[gate for gate in event.novelty_gates if gate.modality in used],
             image_animal_probability=event.image_animal_probability if "image" in used else None,
+            image_frames=event.image_frames,
             ecology_components={key: value for key, value in assessment.components.items()
                                 if assessment.measured and f"missing_{key}" not in assessment.flags
                                 and f"unknown_{key}_preference" not in assessment.flags},

@@ -16,18 +16,17 @@ from PIL import Image
 from threadpoolctl import threadpool_limits
 
 from .classify import MODALITIES, MediaEmbeddings, load_embeddings
-from .cluster import artifact_reasons, discover
 from .config import ProjectConfig
 from .ecology import EcologyPrior, event_context
-from .evaluation_metrics import (ARMS, LEVELS, SECTIONS, STATES, aggregate, calibration, rank_novelty,
-                                 rate, sample, score_classes, score_noise, score_truth)
+from .evaluation_metrics import (ARMS, LEVELS, SECTIONS, STATES, Sample, aggregate, calibration, rank_novelty,
+                                 rate, sample, score_classes, score_noise, score_truth, selective)
 from .explain import explain_all
 from .explain_text import render_explanation
 from .fusion import Reliability, combine_modalities, fit_reliability
 from .fusion_events import event_prediction, group_events
 from .fusion_inputs import collect_observations, validation_examples
 from .logging_utils import get_logger
-from .schema import Prediction, State, save_json, validate_manifest
+from .schema import Prediction, State, validate_manifest
 from .vision import image_truth
 
 LOG = get_logger(__name__)
@@ -141,7 +140,6 @@ def _degrade(fold: Fold, manifest: pd.DataFrame, observations, fitted, fast: boo
 
 def _build_fold(manifest: pd.DataFrame, config: ProjectConfig, pair: tuple[str, ...], fast: bool, encoders: dict) -> Fold:
     from scripts.holdout_experiment import fit_draw_model
-    from .cluster import discover
 
     scoped = config.model_copy(update={"holdout_species": list(pair)})
     fold = Fold(scoped)
@@ -173,11 +171,13 @@ def _build_fold(manifest: pd.DataFrame, config: ProjectConfig, pair: tuple[str, 
     }
     hidden = {event: label for event, (state, label) in fold.truth.items() if state == "novel"}
     if pair:
+        from .cluster import discover
+
         clustering = scoped.clustering.model_copy(update={"ssl_epochs": min(2, scoped.clustering.ssl_epochs)}) if fast else scoped.clustering
         discovery_config = scoped.model_copy(update={"clustering": clustering})
         fold.discovery = discover(total, manifest, discovery_config,
                                   embeddings={name: values[2] for name, values in fitted.items()},
-                                  hidden_labels=hidden, compare_ssl=True)
+                                  hidden_labels=hidden, compare_ssl=True, augment_media=not fast)
     fold.explained = explain_all(fold.discovery.predictions if fold.discovery else total, manifest,
                                  clusters=fold.discovery.clusters if fold.discovery else (), config=scoped)
     fold.predictions = {item.event_id: item for item in fold.explained if item.event_id in fold.truth}
@@ -223,14 +223,22 @@ def _score_fold(fold: Fold) -> tuple[dict, dict]:
         known_false = [predictions[event].state == State.NOVEL for event in known if event in predictions]
         hidden_detected = [predictions[event].state == State.NOVEL for event, is_hidden in reference.items()
                            if is_hidden and event in predictions]
-        policies[name] = {"known_wrongly_novel_rate": rate(known_false), "hidden_novel_recall": rate(hidden_detected)}
+        novel_calls = [reference[event] for event, prediction in predictions.items()
+                       if event in reference and prediction.state == State.NOVEL]
+        policy_states = {event: item.state.value for event, item in predictions.items()}
+        policies[name] = {"known_wrongly_novel_rate": rate(known_false), "hidden_novel_recall": rate(hidden_detected),
+                          "novel_precision": rate(novel_calls),
+                          "four_state_confusion_matrix": sample(score_truth(truth, policy_states), len(policy_states))}
     states = {event: item.state.value for event, item in records.items()}
     validation = sorted(fold.validation_known)
     cut = validation[int(np.ceil(0.95 * len(validation))) - 1] if validation else None
     point = {"validation_cutoff": sample(cut, len(validation), "val")}
+    called = {event for event in reference if cut is not None and event in records and records[event].top_k
+              and records[event].novelty_score > cut}
     for label, group in (("known_fpr", False), ("hidden_recall", True)):
-        point[label] = rate([score > cut for hidden, score in ranked_cases if hidden == group] if cut is not None else [])
-    point["precision"] = rate([hidden for hidden, score in ranked_cases if score > cut] if cut is not None else [])
+        point[label] = rate([event in called for event, hidden in reference.items() if hidden == group]
+                            if cut is not None else [])
+    point["precision"] = rate([hidden for event, hidden in reference.items() if event in called])
     unknown = {**rank, "gate_comparison": policies, "validation_fixed_5pct": point,
                "four_state_confusion_matrix": sample(score_truth(truth, states), len(states))}
     recognition = {mode: [] for mode in ("audio_only", "image_only", "fused")}
@@ -283,6 +291,16 @@ def _score_fold(fold: Fold) -> tuple[dict, dict]:
     cases = [(max(scores.values()), max(sorted(scores), key=scores.get) == label)
              for label, scores in recognition["fused"] if scores]
     calibration_metrics, reliability = calibration(cases, config.classification.ece_bins)
+    accepted = [(records[event].confidence, records[event].species == label) for event, label in known.items()
+                if event in records and records[event].state == State.KNOWN]
+    curve = selective(accepted, len(known))
+    accepted_metrics, _ = calibration(accepted, config.classification.ece_bins)
+    calibration_metrics["confidence_error_auroc"] = accepted_metrics["confidence_error_auroc"]
+    calibration_metrics["selective_prediction"] = sample(curve, len(known))
+    if curve is not None:
+        reliability["curve"] = curve
+    elif reliability:
+        reliability.pop("curve", None)
     noise = [(truth[event][0] != "noise", item.state != State.NOISE) for event, item in records.items()
              if fold.events[event].signals]
     degradation = {kind: {level: _ablation_scores(fold.degradations.get(kind, {}).get(level, [])) for level in levels}
@@ -321,10 +339,31 @@ def _score_fold(fold: Fold) -> tuple[dict, dict]:
 
 
 def _artifact_control(config: ProjectConfig) -> Sample:
-    rows = pd.DataFrame([{"id": str(i), "event_id": str(i), "path": f"control-{i}.wav", "site_id": "injected",
-                          "modality": "audio", "quality_flags": []} for i in range(5)])
-    reasons = artifact_reasons(rows, {}, config, audio_snr=dict.fromkeys(rows["id"], -8.0))
-    return sample(set(("site:injected", "quality:low_snr")) <= set(reasons), 5, "synthetic_control")
+    from .cluster import _assign, build_cluster
+
+    size = max(5, config.thresholds.cluster_min_size)
+    points = np.random.default_rng(config.seed).normal(0, 0.025, size=(2 * size, 2))
+    points[size:] += 8
+    ids = [f"control-{i}" for i in range(2 * size)]
+    injected = set(ids[:size])
+    rows = pd.DataFrame([
+        {"id": key, "event_id": key, "path": f"{key}.wav", "site_id": "injected" if key in injected else key,
+         "habitat": None, "modality": "audio", "quality_flags": []} for key in ids
+    ])
+    predictions = {key: Prediction(
+        event_id=key, state=State.NOVEL, species=None, confidence=0.5, top_k=[], novelty_score=0.8, cluster_id=-1,
+        modalities_used=["audio"], modality_weights={"audio": 1, "image": 0},
+        quality={"audio_snr_db": None, "image_blur": None, "image_occlusion": None},
+        eco_plausibility=0.5, conflict=False, explanation="Synthetic clustering control.",
+        investigation_priority=0, evidence={"audio_segments": [], "image_boxes": []},
+    ) for key in ids}
+    labels, _ = _assign(points, size)
+    coordinates = pd.DataFrame({"event_id": ids, "x": points[:, 0], "y": points[:, 1], "cluster": labels})
+    groups = [build_cluster(int(key), members, rows, predictions, config,
+                            dict.fromkeys(injected, config.audio.snr_floor_db - 10), {})
+              for key, members in coordinates.loc[coordinates["cluster"] >= 0].groupby("cluster")]
+    caught = any(injected <= set(group.member_event_ids) and group.environmental_artifact for group in groups)
+    return sample(caught, size, "synthetic_control")
 
 
 def _read(path: Path) -> dict:
@@ -354,8 +393,15 @@ def _adaptation(inputs: Path, manifest: pd.DataFrame, fixture: bool) -> dict:
 
 def _failures(inputs: Path, config: ProjectConfig, folds: list[Fold], manifest: pd.DataFrame) -> dict:
     audit = _read(inputs / "data_audit.json")
-    result = {name: sample(audit.get(name), len(manifest), "ingest")
-              for name in ("corrupt_files", "duplicates_removed", "missing_values_total")}
+    if audit.get("manifest_sha256") != manifest.attrs.get("sha256"):
+        audit = {}
+    result = {name: sample(audit.get(name), len(manifest) if audit else 0, "ingest")
+              for name in ("corrupt_files", "duplicates_removed", "missing_values_total", "missing_files")}
+    for flag in ("corrupt_media", "missing_file", "zero_length"):
+        result[f"manifest_{flag}"] = sample(
+            int(sum(flag in flags for flags in manifest["quality_flags"])) if not manifest.empty else None,
+            len(manifest), "manifest",
+        )
     for modality in MODALITIES:
         path = config.paths.cache / "quality" / f"{modality}.parquet"
         counts, n = Counter(), 0
@@ -403,15 +449,21 @@ def collect_report(
         with threadpool_limits(limits=2):
             for pair in pairs:
                 folds.append(_build_fold(manifest, config, pair, fast, encoders))
-        status = ("fixture" if fixture else "measured") if any(fold.predictions for fold in folds) else "missing_embeddings"
+        if any(fold.predictions for fold in folds):
+            status = "fixture" if fixture else "measured"
+        else:
+            status = "missing_labeled_test_events" if any(fold.modalities for fold in folds) else "missing_embeddings"
     if not folds:
         folds = [Fold(config, reason=status)]
 
-    # Recompute the metric reducers over the exact same frozen inference artifacts.
     scores, plots = zip(*[_score_fold(fold) for fold in folds])
     scored_at = datetime.now(timezone.utc).isoformat(timespec="microseconds")
     metrics = aggregate(list(scores), config.seed, scored_at)
-    repeated = aggregate([_score_fold(fold)[0] for fold in folds], config.seed, scored_at)
+    reproducible = None
+    if status in ("measured", "fixture"):
+        with threadpool_limits(limits=2):
+            repeated = [_score_fold(_build_fold(manifest, config, pair, fast, encoders))[0] for pair in pairs]
+        reproducible = aggregate(repeated, config.seed, scored_at) == metrics
     metrics["clustering_quality"].update(aggregate([{"injected_artifact_caught": _artifact_control(config)
                                                      if not stub else sample(None, 0, "synthetic_control")}],
                                                   config.seed, scored_at))
@@ -429,6 +481,8 @@ def collect_report(
     metrics["adaptation"] = aggregate([metrics["adaptation"]], config.seed, scored_at)
     metrics["adaptation"]["source"] = adaptation_note
     runtime = _read(inputs / "stage_runtime.json") if not stub else {}
+    if runtime.get("manifest_sha256") != manifest.attrs.get("sha256"):
+        runtime = {}
     basis = {"manifest": manifest.attrs.get("sha256"), "seed": config.seed, "fast": fast,
              "metrics": aggregate(list(scores), config.seed, "")}
     fingerprint = hashlib.sha256(json.dumps(basis, sort_keys=True, allow_nan=False).encode()).hexdigest()
@@ -450,10 +504,9 @@ def collect_report(
                                              for stage in STAGES},
             "failures": _failures(inputs, config, folds, manifest) if not stub else {},
             "pipeline_failures": sample(runtime.get("failures"), len(runtime.get("failures", {})), "pipeline"),
-            "reproducibility_check": sample(repeated == aggregate(list(scores), config.seed, scored_at)
-                                            if not stub and status in ("measured", "fixture") else None,
+            "reproducibility_check": sample(reproducible,
                                             sum(len(fold.predictions) for fold in folds), "test"),
         }], config.seed, scored_at),
-        "reproducibility_scope": "Same-seed metric replay of frozen holdout observations",
+        "reproducibility_scope": "Independent same-seed holdout refits and scoring on the same manifest and frozen encoder caches",
     }
     return {key: metrics[key] for key in SECTIONS}, list(plots), perf_counter() - start

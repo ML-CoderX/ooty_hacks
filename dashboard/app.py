@@ -5,21 +5,21 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import altair as alt
-import pandas as pd
-import streamlit as st
-from PIL import Image, ImageDraw, ImageOps
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.adaption_stage import ACTION_LABELS
-from src.io import key, read_json
-from src.pipeline import RunPaths
-from src.promotion import promote
-from src.schema import STATES, group_events, read_manifest
-
-
-def run_dashboard(paths: RunPaths = RunPaths()) -> None:
+def run_dashboard(paths: RunPaths | None = None) -> None:
     """Render local artifacts and allow explicit cluster review and promotion."""
+    import altair as alt
+    import pandas as pd
+    import streamlit as st
+    from PIL import Image, ImageDraw, ImageOps
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from src.adaption_stage import ACTION_LABELS
+    from src.io import key, read_json
+    from src.pipeline import RunPaths
+    from src.promotion import promote
+    from src.schema import STATES, group_events, read_manifest
+
+    paths = paths or RunPaths()
     st.set_page_config(page_title="Beyond the Canopy", layout="wide")
     st.title("Beyond the Canopy")
     st.caption("Wildlife evidence and candidate groups for field review")
@@ -130,4 +130,11 @@ def run_dashboard(paths: RunPaths = RunPaths()) -> None:
 
 
 if __name__ == "__main__":
-    run_dashboard()
+    if "--legacy" in sys.argv:
+        run_dashboard()
+    else:
+        project = Path(__file__).resolve().parents[1] / "biodiscover"
+        sys.path.insert(0, str(project))
+        from dashboard.app import cli
+
+        cli()

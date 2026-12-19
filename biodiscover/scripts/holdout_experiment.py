@@ -21,9 +21,9 @@ from src.classify import (MODALITIES, MediaEmbeddings, fit_species_head, fitting
                           predict_events, species_rows)
 from src.cluster import discover
 from src.config import NoveltySettings, ProjectConfig, get_config
-from src.evaluate import evaluate_species_head, print_open_set_report
+from src.evaluate import evaluate_species_head, print_cluster_report, print_open_set_report, publish_holdout_diagnostics
 from src.novelty import GateThresholds, fit_open_set_gate
-from src.schema import Modality, atomic_write, save_json
+from src.schema import Modality, atomic_write
 
 TARGET_AUROC = 0.85
 
@@ -178,14 +178,6 @@ def fit_draw_model(
     return head, gate, tuning, tuned
 
 
-def print_cluster_report(metrics: dict) -> None:
-    print("  Projection    Silhouette      ARI      NMI   Purity    Groups / held-out species")
-    for version, result in metrics.items():
-        scores = ["n/a" if result[key] is None else f"{result[key]:.3f}" for key in ("silhouette", "ari", "nmi", "purity")]
-        print(f"  {version:<14} {scores[0]:>9} {scores[1]:>8} {scores[2]:>8} {scores[3]:>8}"
-              f"    {result['heldout_cluster_count']} / {result['heldout_species_count']}")
-
-
 def run_experiment(config: ProjectConfig) -> dict:
     """Retrain for each draw and publish metrics and plots without replacing deployed models."""
     if not config.paths.manifest.is_file():
@@ -247,10 +239,9 @@ def run_experiment(config: ProjectConfig) -> dict:
         report["draws"].append(draw)
     if not panels:
         raise ValueError("No test novelty scores. Generate cached demo embeddings with python -m src.pipeline --stage embed")
-    result_path = config.paths.outputs / "holdout_results.json"
     plot_path = config.paths.outputs / "holdout_experiment" / "figures" / "novelty_histogram.png"
     draw_histograms(panels, plot_path, fixture)
-    save_json(result_path, report)
+    result_path = publish_holdout_diagnostics(config, report)
     print(f"\nWrote {result_path} and {plot_path}")
     return report
 

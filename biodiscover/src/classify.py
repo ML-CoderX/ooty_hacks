@@ -297,8 +297,9 @@ def load_head(modality: Modality, config: ProjectConfig | None = None) -> Specie
 
 
 def _report_calibration(head: SpeciesHead) -> None:
-    print(f"{head.modality} validation ECE {head.calibration['ece_before']:.4f} before, "
-          f"{head.calibration['ece_after']:.4f} after (n={head.calibration['validation_samples']})")
+    from .evaluate import print_validation_calibration
+
+    print_validation_calibration(head.calibration, f"{head.modality} ")
 
 
 def fit_head(

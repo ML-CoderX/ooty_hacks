@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from sklearn.metrics import (adjusted_rand_score, average_precision_score, confusion_matrix, f1_score,
+from sklearn.metrics import (average_precision_score, confusion_matrix, f1_score,
                              precision_recall_fscore_support, roc_auc_score, roc_curve)
 
 SECTIONS = (
@@ -82,17 +82,26 @@ def rank_novelty(labels: list[bool], scores: list[float]) -> tuple[dict, dict]:
     return empty, {"fpr": false_positive, "tpr": true_positive}
 
 
+def selective(cases: list[tuple[float, bool]], population: int) -> dict | None:
+    """Measure accuracy at each confidence cutoff against the full test roster."""
+    n = len(cases)
+    if not n:
+        return None
+    scores, inputs = np.asarray(cases).T
+    order = np.argsort(-scores, kind="stable")
+    # Keep confidence ties together so every coverage point can be reproduced by a cutoff.
+    ends = np.r_[np.flatnonzero(np.diff(scores[order])), n - 1]
+    coverage = (ends + 1) / population
+    accuracy = np.cumsum(inputs[order])[ends] / (ends + 1)
+    return {"coverage": coverage.tolist(), "accuracy": accuracy.tolist(), "threshold": scores[order][ends].tolist()}
+
+
 def calibration(cases: list[tuple[float, bool]], bins: int) -> tuple[dict, dict]:
     n = len(cases)
     if not n:
         return {"ece": sample(None, 0), "confidence_error_auroc": sample(None, 0),
                 "selective_prediction": sample(None, 0)}, {}
     scores, inputs = np.asarray(cases).T
-    order = np.argsort(-scores, kind="stable")
-    # Keep confidence ties together so every coverage point can be reproduced by a cutoff.
-    ends = np.r_[np.flatnonzero(np.diff(scores[order])), n - 1]
-    coverage = (ends + 1) / n
-    accuracy = np.cumsum(inputs[order])[ends] / (ends + 1)
     groups = np.minimum((scores * bins).astype(int), bins - 1)
     counts = np.bincount(groups, minlength=bins)
     active = counts > 0
@@ -100,13 +109,17 @@ def calibration(cases: list[tuple[float, bool]], bins: int) -> tuple[dict, dict]
     correct = np.bincount(groups, weights=inputs, minlength=bins)[active] / counts[active]
     ece = float(np.dot(np.abs(confidence - correct), counts[active]) / n)
     error_auc = float(roc_auc_score(1 - inputs, 1 - scores)) if len(set(inputs)) > 1 else None
-    curve = {"coverage": coverage.tolist(), "accuracy": accuracy.tolist()}
+    curve = selective(cases, n)
     return {"ece": sample(ece, n), "confidence_error_auroc": sample(error_auc, n),
             "selective_prediction": sample(curve, n)}, {"confidence": confidence, "accuracy": correct,
                                                         "support": counts[active], "curve": curve}
 
 
 def score_noise(cases: list[tuple[bool, bool]]) -> dict:
+    if not cases:
+        return {"confusion_matrix": sample(None, 0),
+                **{name: {metric: sample(None, 0) for metric in ("precision", "recall", "f1")}
+                   for name in ("noise", "biological")}}
     truth = [a for a, _ in cases]
     predicted = [b for _, b in cases]
     matrix = confusion_matrix(truth, predicted, labels=[False, True]).tolist() if cases else None

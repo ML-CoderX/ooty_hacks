@@ -172,6 +172,16 @@ class NoveltyEvidence(Contract):
     knn_distance: Annotated[float, Field(ge=0)] | None = None
 
 
+class ImageFrameEvidence(Contract):
+    """Saved, per-frame quality and the image noise-gate decision."""
+
+    record_id: Nonempty
+    animal_probability: Probability | None = None
+    blur: Probability | None = None
+    occlusion: Probability | None = None
+    empty: bool | None = None
+
+
 class ExplanationInputs(Contract):
     """Optional upstream evidence that cannot be recovered from a pooled score."""
 
@@ -181,6 +191,7 @@ class ExplanationInputs(Contract):
     weight_drivers: dict[Modality, Literal["audio_snr_db", "audio_biological_fraction",
                                              "image_blur", "image_occlusion", "image_brightness"]] = Field(default_factory=dict)
     human_confirmed: bool = False
+    image_frames: list[ImageFrameEvidence] = Field(default_factory=list)
 
 
 class Prediction(Contract):

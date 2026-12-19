@@ -169,8 +169,21 @@ python evaluate.py --fast
 python evaluate.py
 ```
 
-Run from either project directory. The command writes `metrics.json`, `metrics.md`, and the grading PNGs under the selected `outputs/` directory. Full evaluation refits on three seeded held-out species pairs and rejects overlapping record or event IDs before scoring. Fast evaluation retains the test roster and three draws, caps training and calibration events per class, uses the configured novelty settings, and caps raw-media degradation cohorts. The evaluator labels synthetic input and leaves unsupported metrics null.
+Run from either project directory. The command writes `metrics.json`, `metrics.md`, and the grading PNGs under the selected `outputs/` directory. Full evaluation refits on three seeded held-out species pairs and rejects overlapping record or event IDs before scoring. Fast evaluation retains the test roster and three draws, caps training and calibration events per class, uses the configured novelty settings, and caps raw-media degradation cohorts. Fast clustering uses cached image crops and feature perturbations for the SSL comparison. The evaluator labels synthetic input and leaves unsupported metrics null.
 
-The empirical recall and precision at 5% FPR describe the test ROC. A separate table uses a cutoff estimated on known validation events and reports its observed test rate. Both deployed gates are scored on the same test roster. Means and sample standard deviations summarize measured draws, and sample counts add record appearances across draws. Investigation yield counts verified hidden test events in the top of the full review queue.
+The empirical recall and precision at 5% FPR describe the test ROC. A separate table applies a cutoff estimated on known validation events to the full labeled test roster. Both deployed gates are scored on the same test roster. Means and sample standard deviations summarize measured draws, and sample counts add event appearances across draws. Selective prediction uses final confidence on accepted decisions and counts coverage against the full known test roster. Clustering fits without access to species labels and includes missed hidden events as unassigned in the reported scores. Investigation yield counts verified hidden test events in the top of the full review queue.
 
-Pipeline timings come from `stage_runtime.json`. The grading report retains the first evaluation runtime for a score fingerprint so repeating the same benchmark does not change reported durations. It also verifies deterministic metric reduction on the frozen fold observations. Run the adaptation demo first to include forgetting and new-class accuracy in the grading report.
+Pipeline timings and ingest audits are matched to the evaluated manifest by SHA-256. The grading report retains the first evaluation runtime for a score fingerprint. It independently repeats the holdout fits and scoring with the same seed and frozen encoder caches. Run the adaptation demo first to include forgetting and new-class accuracy in the grading report.
+
+## Dashboard
+
+```bash
+python -m src.pipeline --stub
+streamlit run dashboard/app.py
+python dashboard/app.py --self-test
+python scripts/export_dashboard_figures.py
+```
+
+The sidebar filters every observation view. Published benchmark figures and ingest audits describe their original runs. Audio mel previews and visible camera thumbnails are cached and read only from files listed in the manifest. A fixture banner and projection caption identify synthetic results. The static export is saved to `outputs/figures/dashboard_static/` and includes standalone Plotly HTML.
+
+Precomputed audio-only and image-only results appear when `python -m src.evaluate --fusion` publishes `outputs/ablation_per_event.parquet` from fitted heads. Promotion, merge, and rejection require real cluster artifacts. The first review action snapshots the submitted outputs and fitted heads into `outputs_live/`. The sidebar can switch between submitted and live artifacts.

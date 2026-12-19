@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -69,6 +70,11 @@ def stage_ingest(config: ProjectConfig, stub: bool, *, dataset: str | None, hold
     metadata = {**(table.schema.metadata or {}), b"stub": str(stub).lower().encode()}
     path = config.paths.manifest
     atomic_write(path, lambda temporary: pq.write_table(table.replace_schema_metadata(metadata), temporary))
+    save_json(_output(config, "data_audit.json"), {
+        "fixture": True, "manifest_rows": len(validated), "duplicates_removed": 0,
+        "manifest_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "missing_value_rates": {key: float(value) for key, value in manifest.isna().mean().items()},
+    })
     LOG.info("Manifest has %s media rows", len(validated))
     return path
 
@@ -139,6 +145,8 @@ def stage_cluster(config: ProjectConfig, stub: bool) -> Path:
         predictions = validate_predictions(payload["predictions"])
         if stub:
             linked, groups = fixtures.fixture_clusters(predictions, manifest, config.seed)
+            points = fixtures.fixture_coordinates(linked, groups, config.seed)
+            atomic_write(_output(config, "embedding_2d.parquet"), lambda temp: points.to_parquet(temp, index=False))
         else:
             from . import cluster
 
@@ -191,7 +199,13 @@ def run_pipeline(
     }
     start = perf_counter()
     runtime_path = _output(config, "stage_runtime.json")
-    timings = json.loads(runtime_path.read_text(encoding="utf-8")) if stage and runtime_path.is_file() else {}
+    manifest_path = config.paths.manifest
+    digest = hashlib.sha256(manifest_path.read_bytes()).hexdigest() if manifest_path.is_file() else None
+    timings = (json.loads(runtime_path.read_text(encoding="utf-8"))
+               if stage and stage != "ingest" and runtime_path.is_file() else {})
+    if timings.get("manifest_sha256") != digest:
+        timings = {}
+    timings["manifest_sha256"] = digest
     failures = timings.setdefault("failures", {})
     for name in (stage,) if stage else STAGES:
         if name == "embed" and skip_embed:
@@ -201,6 +215,7 @@ def run_pipeline(
         try:
             if name == "ingest":
                 path = stage_ingest(config, stub, dataset=dataset, holdout_species=holdout_species)
+                timings["manifest_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
             else:
                 path = operations[name](config, stub)
         except Exception as exc:

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -91,6 +92,18 @@ def fusion_evaluation(manifest: DataFrame, config: ProjectConfig, *, fixture: bo
         dropped_scores.append((truth, result.probabilities))
     bins = config.classification.ece_bins
     predictions = [event_prediction(event_id, event, reliability, prior, config) for event_id, event in events.items()]
+    if not fixture:
+        comparisons = []
+        for event_id, event in events.items():
+            for name, signal in event.signals.items():
+                single = event_prediction(event_id, replace(event, signals={name: signal}), reliability, prior, config)
+                comparisons.append({"event_id": event_id, "arm": f"{name}_only", "state": single.state.value,
+                                    "species": single.species, "confidence": single.confidence,
+                                    "top_k": json.dumps([candidate.model_dump() for candidate in single.top_k]),
+                                    "explanation": single.explanation})
+        if comparisons:
+            path = config.paths.outputs / "ablation_per_event.parquet"
+            atomic_write(path, lambda temporary: pd.DataFrame(comparisons).to_parquet(temporary, index=False))
     diversity_report(predictions, manifest, config=config, fixture=fixture or None)
     conflicts = {}
     for item in predictions:
@@ -217,8 +230,7 @@ def print_open_set_report(title: str, calibration: dict, metrics: dict) -> None:
         return "n/a" if value is None else f"{value:.4f}"
 
     print(f"\n{title}")
-    print(f"  Validation ECE {fmt(calibration['ece_before'])} before, {fmt(calibration['ece_after'])} after "
-          f"(n={calibration['validation_samples']})")
+    print_validation_calibration(calibration)
     print(f"  Known test top-1 {fmt(metrics['known_top1_accuracy'])} | macro-F1 {fmt(metrics['known_macro_f1'])} "
           f"(n={metrics['known_test_samples']}, scored={metrics['known_with_probabilities']})")
     print(f"  Novelty AUROC {fmt(metrics['auroc'])} | recall@5%FPR {fmt(metrics['recall_at_5pct_fpr'])} "
@@ -228,6 +240,64 @@ def print_open_set_report(title: str, calibration: dict, metrics: dict) -> None:
     for name, scores in metrics["gate_comparison"].items():
         print(f"  {name:<10} {fmt(scores['known_false_positive_rate']):>9}  {fmt(scores['heldout_novel_recall']):>15}  "
               f"{fmt(scores['known_correct_accept_rate']):>20}  {fmt(scores['known_ambiguous_rate']):>15}")
+
+
+def print_validation_calibration(calibration: dict, prefix: str = "  ") -> None:
+    """Report calibration computed on the held-back validation cohort."""
+    print(f"{prefix}Validation ECE {calibration['ece_before']:.4f} before, {calibration['ece_after']:.4f} after "
+          f"(n={calibration['validation_samples']})")
+
+
+def print_cluster_report(metrics: dict) -> None:
+    """Report discovery results for both representation configurations."""
+    print("  Projection    Silhouette      ARI      NMI   Purity    Groups / held-out species")
+    for version, result in metrics.items():
+        scores = ["n/a" if result[key] is None else f"{result[key]:.3f}" for key in
+                  ("silhouette", "ari", "nmi", "purity")]
+        print(f"  {version:<14} {scores[0]:>9} {scores[1]:>8} {scores[2]:>8} {scores[3]:>8}"
+              f"    {result['heldout_cluster_count']} / {result['heldout_species_count']}")
+
+
+def publish_holdout_diagnostics(config: ProjectConfig, report: dict) -> Path:
+    """Publish the standalone experiment report through the evaluator."""
+    path = config.paths.outputs / "holdout_results.json"
+    save_json(path, report)
+    return path
+
+
+def publish_adaptation_diagnostics(
+    config: ProjectConfig, baseline: dict[str, Prediction], updated: dict[str, Prediction],
+    old_truth: dict[str, str], new_events: list[str], promoted: str, metadata: dict,
+) -> tuple[dict, DataFrame]:
+    """Evaluate promotion on reserved event IDs and publish the adaptation report."""
+    def old_accuracy(predictions: dict[str, Prediction]) -> float | None:
+        if not old_truth:
+            return None
+        return sum(bool(predictions[event].top_k and predictions[event].top_k[0].species == label)
+                   for event, label in old_truth.items()) / len(old_truth)
+
+    def new_hits(predictions: dict[str, Prediction]) -> int:
+        return sum(predictions[event].state == State.KNOWN and predictions[event].species == promoted
+                   for event in new_events)
+
+    old_before, old_after = old_accuracy(baseline), old_accuracy(updated)
+    before, after = new_hits(baseline), new_hits(updated)
+    delta = None if old_before is None else 100 * (old_after - old_before)
+    table = pd.DataFrame([
+        {"metric": "old_class_top1", "before": old_before, "after": old_after, "samples": len(old_truth)},
+        {"metric": "new_class_known", "before": before / len(new_events) if new_events else None,
+         "after": after / len(new_events) if new_events else None, "samples": len(new_events)},
+    ])
+    measurements = table.astype(object).where(table.notna(), None).to_dict(orient="records")
+    report = {**metadata, "promoted_species": promoted, "known_after_promotion": after,
+              "forgetting_delta_points": delta, "meets_acceptance": after > before and delta is not None and abs(delta) < 2,
+              "measurements": measurements}
+    atomic_write(config.paths.outputs / "adaptation_before_after.csv", lambda path: table.to_csv(path, index=False))
+    save_json(config.paths.outputs / "adaptation_before_after.json", report)
+    LOG.info("Known decisions on reserved %s events went from %d to %d of %d", promoted, before, after, len(new_events))
+    LOG.info("Old-class top-1 change %s percentage points", "unmeasured" if delta is None else f"{delta:+.2f}")
+    LOG.info("\n%s", table.to_string(index=False))
+    return report, table
 
 
 def evaluate_species_head(

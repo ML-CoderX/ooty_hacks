@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from random import Random
@@ -114,6 +115,7 @@ def build_dataset(
         b"dataset": dataset.encode("utf-8"),
     })
     atomic_write(config.paths.manifest, lambda path: pq.write_table(table, path))
+    audit["manifest_sha256"] = hashlib.sha256(config.paths.manifest.read_bytes()).hexdigest()
     save_json(config.paths.outputs / "data_audit.json", audit)
     save_json(config.paths.outputs / "holdout.json", holdout)
     LOG.info("Wrote and validated %s media rows in %s", len(rows), config.paths.manifest)

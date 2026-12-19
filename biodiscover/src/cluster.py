@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 import json
 from pathlib import Path
 from zlib import crc32
 
-from numba import njit
 import numpy as np
 import pandas as pd
 import pyarrow as pa
@@ -43,7 +43,8 @@ class Discovery:
     metrics: dict
 
 
-def _image_augmentations(rows: pd.DataFrame, ids: set[str], config: ProjectConfig, rng) -> dict:
+def _image_augmentations(rows: pd.DataFrame, ids: set[str], config: ProjectConfig, rng,
+                         *, augment_media: bool = True) -> dict:
     """Pair cached spatial jitter with a fresh, blurred jittered crop of real media."""
     crops, pending_ids, pending = {}, [], []
 
@@ -58,7 +59,7 @@ def _image_augmentations(rows: pd.DataFrame, ids: set[str], config: ProjectConfi
         views = load_image_views(row.id, config)
         if views is not None:
             crops[row.id] = list(views[rng.integers(0, len(views), size=2)].copy())
-        if row.source_dataset.startswith(("fixture:", "stub_")) or views is None:
+        if not augment_media or row.source_dataset.startswith(("fixture:", "stub_")) or views is None:
             continue
         try:
             image = load_image(ROOT / row.path)
@@ -115,7 +116,7 @@ def _noisy_audio(rows: pd.DataFrame, encoder: str, config: ProjectConfig) -> dic
 
 def _event_features(
     manifest: pd.DataFrame, event_ids: list[str], config: ProjectConfig,
-    embeddings: dict[Modality, MediaEmbeddings], augment: bool,
+    embeddings: dict[Modality, MediaEmbeddings], augment: bool, *, augment_media: bool = True,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, tuple[int, int]]:
     rng = np.random.default_rng(config.seed)
     views = [[], [], []]
@@ -129,8 +130,10 @@ def _event_features(
         if not positions:
             continue
         present[positions, index] = True
-        images = _image_augmentations(rows, set(vectors), config, rng) if augment and modality == "image" else {}
-        noisy = _noisy_audio(rows, embeddings[modality].encoder, config) if augment and modality == "audio" else {}
+        images = (_image_augmentations(rows, set(vectors), config, rng, augment_media=augment_media)
+                  if augment and modality == "image" else {})
+        noisy = (_noisy_audio(rows, embeddings[modality].encoder, config)
+                 if augment and augment_media and modality == "audio" else {})
         raw = [[], [], []]
         for position in positions:
             base, a, b = [], [], []
@@ -207,7 +210,6 @@ def contrastive_projection(
     return np.hstack(blocks), tuple(projected_widths)
 
 
-@njit(cache=True)
 def _shared_cosine(left: np.ndarray, right: np.ndarray, audio_width: int) -> float:
     total, shared = 0.0, 0
     end = len(left) - 2
@@ -224,6 +226,13 @@ def _shared_cosine(left: np.ndarray, right: np.ndarray, audio_width: int) -> flo
     return total / shared if shared else 1.0
 
 
+@lru_cache(maxsize=1)
+def _umap_distance():
+    from numba import njit
+
+    return njit(cache=True)(_shared_cosine)
+
+
 def _umap(vectors: np.ndarray, audio_width: int, config: ProjectConfig) -> np.ndarray:
     if len(vectors) < 4 or not np.any(vectors.var(axis=0) > 1e-12):
         coordinates = np.zeros((len(vectors), 2))
@@ -234,7 +243,8 @@ def _umap(vectors: np.ndarray, audio_width: int, config: ProjectConfig) -> np.nd
     from umap import UMAP
 
     return UMAP(n_components=2, n_neighbors=min(config.clustering.n_neighbors, len(vectors) - 1),
-                min_dist=config.clustering.min_dist, metric=_shared_cosine, metric_kwds={"audio_width": audio_width}, init="random",
+                min_dist=config.clustering.min_dist, metric=_umap_distance(),
+                metric_kwds={"audio_width": audio_width}, init="random",
                 random_state=config.seed, n_jobs=1).fit_transform(vectors)
 
 
@@ -322,20 +332,22 @@ def build_cluster(
                          status="unnamed", name=None, environmental_artifact=bool(reasons), artifact_reasons=reasons)
 
 
-def _metrics(features: np.ndarray, labels: np.ndarray, truth: list[str | None], seed: int) -> dict:
+def _metrics(features: np.ndarray, labels: np.ndarray, truth: list[str | None], seed: int,
+             missed_truth: tuple[str, ...] = ()) -> dict:
     assigned = labels >= 0
     support = [i for i, label in enumerate(truth) if label is not None]
     groups = np.unique(labels[assigned])
     result = {"silhouette": None, "ari": None, "nmi": None, "purity": None,
               "cluster_count": len(groups), "heldout_cluster_count": None, "heldout_species_count": None,
-              "assigned_events": int(assigned.sum()), "pool_events": len(labels), "heldout_events": len(support)}
+              "assigned_events": int(assigned.sum()), "pool_events": len(labels),
+              "heldout_events": len(support) + len(missed_truth)}
     if 1 < len(groups) < assigned.sum():
         result["silhouette"] = float(silhouette_score(features[assigned], labels[assigned], sample_size=2000,
                                                       random_state=seed))
-    if not support:
+    if not support and not missed_truth:
         return result
-    actual = [truth[i] for i in support]
-    predicted = labels[support]
+    actual = [truth[i] for i in support] + list(missed_truth)
+    predicted = np.concatenate((labels[support], np.full(len(missed_truth), -1, dtype=int)))
     held_groups = set(predicted) - {-1}
     purity = sum(max(Counter(value for value, label in zip(actual, predicted) if label == group).values())
                  for group in held_groups) / len(actual)
@@ -349,6 +361,7 @@ def discover(
     predictions: list[Prediction], manifest: pd.DataFrame, config: ProjectConfig, *,
     embeddings: dict[Modality, MediaEmbeddings] | None = None, hidden_labels: dict[str, str] | None = None,
     compare_ssl: bool = False, excluded_events: frozenset[str] = frozenset(),
+    augment_media: bool = True,
 ) -> Discovery:
     """Compare assignment geometry with and without the optional contrastive projection."""
     prior = {row.event_id: row for row in predictions}
@@ -363,7 +376,8 @@ def discover(
     truth = hidden_labels or {}
     runs = {}
     with threadpool_limits(limits=2):
-        base, a, b, present, widths = _event_features(manifest, ids, config, embeddings, compare_ssl or use_ssl)
+        base, a, b, present, widths = _event_features(manifest, ids, config, embeddings, compare_ssl or use_ssl,
+                                                       augment_media=augment_media)
         available = present.any(axis=1)
         pool = np.array([event not in excluded_events and prior[event].state is not State.NOISE
                          and not prior[event].explanation_inputs.human_confirmed
@@ -371,6 +385,7 @@ def discover(
                          and (prior[event].state in (State.NOVEL, State.AMBIGUOUS) or event in unlabeled)
                          for event in ids], dtype=bool) & available
         pool_truth = [truth.get(event) for event, include in zip(ids, pool) if include]
+        missed_truth = tuple(truth[event] for event, include in zip(ids, pool) if not include and event in truth)
         for ssl in ((False, True) if compare_ssl else (use_ssl,)):
             features, projected = (contrastive_projection(base[available], a[available], b[available],
                                                           config.clustering.ssl_epochs, config.seed, widths)
@@ -384,7 +399,7 @@ def discover(
                 assignment, method = np.full(int(pool.sum()), -1), "insufficient_geometry"
             if ssl == use_ssl:
                 chosen_positions, chosen_labels = positions, assignment
-            metrics = _metrics(base[pool], assignment, pool_truth, config.seed)
+            metrics = _metrics(base[pool], assignment, pool_truth, config.seed, missed_truth)
             pool_ids = np.asarray(ids)[pool]
             noise_profiles = _quality(config, "audio", "snr_db")
             sharpness = _quality(config, "image", "blur")

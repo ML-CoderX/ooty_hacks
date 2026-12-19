@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 
 from .config import ROOT, ProjectConfig
 from .schema import (
-    NOISE_LABEL, ClusterRecord, ConflictDetails, ExplanationInputs, ManifestRow, NoveltyEvidence, Prediction, State,
+    NOISE_LABEL, ClusterRecord, ConflictDetails, ExplanationInputs, ImageFrameEvidence, ManifestRow, NoveltyEvidence, Prediction, State,
     atomic_write, save_json, validate_manifest,
 )
 
@@ -168,22 +168,26 @@ def fixture_predictions(manifest: pd.DataFrame, labels: list[str], seed: int) ->
                 image={"species": labels_by_media["image"], "prob": round(max(score, 0.82) - 0.03, 3)},
                 posterior_margin=0.04, resolution="ambiguous",
             )
+        quality = {"audio_snr_db": round(rng.uniform(5, 22), 2) if "audio" in modalities else None,
+                   "image_blur": round(rng.uniform(0.08, 0.35), 3) if "image" in modalities else None,
+                   "image_occlusion": 0.12 if "image" in modalities else None}
+        animal_probability = (round(1 - score, 3) if state is State.NOISE else score) if "image" in modalities else None
         records.append(Prediction(
             event_id=event, state=state, species=species, confidence=score,
             top_k=[{"species": name, "prob": round(score / (rank + 1), 3)}
                    for rank, name in enumerate(candidates[:3])] if state in {State.KNOWN, State.AMBIGUOUS} else [],
             novelty_score=novelty, cluster_id=-1, modalities_used=modalities,
             modality_weights={"audio": audio_weight, "image": round(1 - audio_weight, 3)},
-            quality={"audio_snr_db": round(rng.uniform(5, 22), 2) if "audio" in modalities else None,
-                     "image_blur": round(rng.uniform(0.08, 0.35), 3) if "image" in modalities else None,
-                     "image_occlusion": 0.12 if "image" in modalities else None},
+            quality=quality,
             eco_plausibility=0.78 if species else 0.5, conflict=conflict is not None, conflict_details=conflict,
             explanation="Synthetic fixture awaiting the explanation stage.",
             investigation_priority=novelty, evidence=evidence,
             explanation_inputs=ExplanationInputs(
                 novelty_gates=gates,
-                image_animal_probability=(round(1 - score, 3) if state is State.NOISE else score)
-                if "image" in modalities else None,
+                image_animal_probability=animal_probability,
+                image_frames=[ImageFrameEvidence(record_id=row.id, animal_probability=animal_probability,
+                              blur=quality["image_blur"], occlusion=quality["image_occlusion"], empty=state is State.NOISE)
+                              for row in group if row.modality == "image"],
                 ecology_components={"habitat": 0.88, "altitude": 0.68} if species else {},
             ),
         ))
@@ -230,3 +234,20 @@ def fixture_metrics(predictions: list[Prediction]) -> dict[str, Any]:
     counts = Counter(item.state.value for item in predictions)
     return {"stub": True, "n_events": len(predictions), "state_counts": dict(sorted(counts.items())),
             **dict.fromkeys(METRIC_KEYS)}
+
+
+def fixture_coordinates(predictions: list[Prediction], groups: list[ClusterRecord], seed: int) -> pd.DataFrame:
+    """Create a deterministic display layout for the synthetic dashboard events."""
+    rng = np.random.default_rng(seed)
+    labels = sorted({row.species for row in predictions if row.species})
+    centres = {label: 2.8 * np.array([math.cos(angle), math.sin(angle)])
+               for label, angle in zip(labels, np.linspace(0, 2 * math.pi, len(labels), endpoint=False))}
+    grouped = {group.cluster_id: np.array(group.centroid_2d) * 1.25 for group in groups}
+    records = []
+    for row in predictions:
+        center = grouped.get(row.cluster_id, centres.get(row.species, np.array([0, -4 if row.state == State.NOISE else 4])))
+        x, y = center + rng.normal(0, 0.15, 2)
+        records.append({"event_id": row.event_id, "x": x, "y": y, "has_audio": "audio" in row.modalities_used,
+                        "has_image": "image" in row.modalities_used, "state": row.state.value,
+                        "cluster_id": row.cluster_id})
+    return pd.DataFrame(records)

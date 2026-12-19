@@ -1,0 +1,3551 @@
+{
+  "known_species_recognition": {
+    "audio_only": {
+      "top_1": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "top_5": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "macro_f1": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "macro_accuracy": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "balanced_accuracy": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "per_class_f1": {},
+      "per_class_recall": {},
+      "confusion_matrix": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "probability_coverage": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    },
+    "image_only": {
+      "top_1": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "top_5": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "macro_f1": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "macro_accuracy": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "balanced_accuracy": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "per_class_f1": {},
+      "per_class_recall": {},
+      "confusion_matrix": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "probability_coverage": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    },
+    "fused": {
+      "top_1": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "top_5": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "macro_f1": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "macro_accuracy": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "balanced_accuracy": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "per_class_f1": {},
+      "per_class_recall": {},
+      "confusion_matrix": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "probability_coverage": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    }
+  },
+  "unknown_detection": {
+    "auroc": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "aupr": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "recall_at_5pct_fpr": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "precision_at_5pct_fpr": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "observed_fpr": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "scored_known": {
+      "value": 0.0,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 3,
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "scored_hidden": {
+      "value": 0.0,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 3,
+      "mean": 0.0,
+      "std": 0.0
+    },
+    "gate_comparison": {
+      "adaptive_per_class": {
+        "known_wrongly_novel_rate": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "hidden_novel_recall": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "novel_precision": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "four_state_confusion_matrix": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      },
+      "global_threshold": {
+        "known_wrongly_novel_rate": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "hidden_novel_recall": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "novel_precision": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "four_state_confusion_matrix": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      }
+    },
+    "validation_fixed_5pct": {
+      "validation_cutoff": {
+        "value": null,
+        "n_samples": 0,
+        "split": "val",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "known_fpr": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "hidden_recall": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "precision": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    },
+    "four_state_confusion_matrix": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "holdout_draws": [
+      {
+        "species": [
+          "red deer",
+          "roe deer"
+        ],
+        "scores": {
+          "auroc": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "aupr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "recall_at_5pct_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "precision_at_5pct_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "observed_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "scored_known": {
+            "value": 0.0,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 1,
+            "mean": 0.0,
+            "std": null
+          },
+          "scored_hidden": {
+            "value": 0.0,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 1,
+            "mean": 0.0,
+            "std": null
+          },
+          "gate_comparison": {
+            "adaptive_per_class": {
+              "known_wrongly_novel_rate": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "hidden_novel_recall": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "novel_precision": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "four_state_confusion_matrix": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              }
+            },
+            "global_threshold": {
+              "known_wrongly_novel_rate": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "hidden_novel_recall": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "novel_precision": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "four_state_confusion_matrix": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              }
+            }
+          },
+          "validation_fixed_5pct": {
+            "validation_cutoff": {
+              "value": null,
+              "n_samples": 0,
+              "split": "val",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "known_fpr": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "hidden_recall": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "precision": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          },
+          "four_state_confusion_matrix": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        }
+      },
+      {
+        "species": [
+          "European badger",
+          "wild boar"
+        ],
+        "scores": {
+          "auroc": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "aupr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "recall_at_5pct_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "precision_at_5pct_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "observed_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "scored_known": {
+            "value": 0.0,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 1,
+            "mean": 0.0,
+            "std": null
+          },
+          "scored_hidden": {
+            "value": 0.0,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 1,
+            "mean": 0.0,
+            "std": null
+          },
+          "gate_comparison": {
+            "adaptive_per_class": {
+              "known_wrongly_novel_rate": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "hidden_novel_recall": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "novel_precision": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "four_state_confusion_matrix": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              }
+            },
+            "global_threshold": {
+              "known_wrongly_novel_rate": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "hidden_novel_recall": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "novel_precision": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "four_state_confusion_matrix": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              }
+            }
+          },
+          "validation_fixed_5pct": {
+            "validation_cutoff": {
+              "value": null,
+              "n_samples": 0,
+              "split": "val",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "known_fpr": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "hidden_recall": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "precision": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          },
+          "four_state_confusion_matrix": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        }
+      },
+      {
+        "species": [
+          "European badger",
+          "roe deer"
+        ],
+        "scores": {
+          "auroc": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "aupr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "recall_at_5pct_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "precision_at_5pct_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "observed_fpr": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "scored_known": {
+            "value": 0.0,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 1,
+            "mean": 0.0,
+            "std": null
+          },
+          "scored_hidden": {
+            "value": 0.0,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 1,
+            "mean": 0.0,
+            "std": null
+          },
+          "gate_comparison": {
+            "adaptive_per_class": {
+              "known_wrongly_novel_rate": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "hidden_novel_recall": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "novel_precision": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "four_state_confusion_matrix": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              }
+            },
+            "global_threshold": {
+              "known_wrongly_novel_rate": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "hidden_novel_recall": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "novel_precision": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              },
+              "four_state_confusion_matrix": {
+                "value": null,
+                "n_samples": 0,
+                "split": "test",
+                "seed": 42,
+                "timestamp": "2026-12-19T22:17:21.220811+00:00",
+                "n": 0,
+                "mean": null,
+                "std": null
+              }
+            }
+          },
+          "validation_fixed_5pct": {
+            "validation_cutoff": {
+              "value": null,
+              "n_samples": 0,
+              "split": "val",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "known_fpr": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "hidden_recall": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "precision": {
+              "value": null,
+              "n_samples": 0,
+              "split": "test",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          },
+          "four_state_confusion_matrix": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        }
+      }
+    ],
+    "state_labels": [
+      "known",
+      "novel",
+      "noise",
+      "ambiguous"
+    ]
+  },
+  "multimodal_integration": {
+    "ablations": {
+      "audio_only": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      },
+      "image_only": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      },
+      "fused_equal": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      },
+      "fused_adaptive": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      },
+      "fused_ecological_prior": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      }
+    },
+    "dropout": {
+      "drop_audio_0": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "events_dropped": {
+          "value": 0.0,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 3,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "drop_audio_15": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "events_dropped": {
+          "value": 0.0,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 3,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "drop_audio_30": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "events_dropped": {
+          "value": 0.0,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 3,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "drop_audio_50": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "events_dropped": {
+          "value": 0.0,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 3,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "drop_image_0": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "events_dropped": {
+          "value": 0.0,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 3,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "drop_image_15": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "events_dropped": {
+          "value": 0.0,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 3,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "drop_image_30": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "events_dropped": {
+          "value": 0.0,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 3,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "drop_image_50": {
+        "top_1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "macro_f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "balanced_accuracy": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "probability_coverage": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "events_dropped": {
+          "value": 0.0,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 3,
+          "mean": 0.0,
+          "std": 0.0
+        }
+      }
+    },
+    "fused_gain_over_best_single": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "conflicts": {
+      "count": {
+        "value": 0.0,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 3,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "resolved_known": {
+        "value": 0.0,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 3,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "resolved_correctly": {
+        "value": 0.0,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 3,
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "resolved_accuracy": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    }
+  },
+  "noise_and_uncertainty": {
+    "biological_vs_noise": {
+      "confusion_matrix": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "noise": {
+        "precision": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "recall": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      },
+      "biological": {
+        "precision": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "recall": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "f1": {
+          "value": null,
+          "n_samples": 0,
+          "split": "test",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      }
+    },
+    "ece": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "confidence_error_auroc": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "selective_prediction": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "calibration_by_modality": {
+      "audio_only": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "image_only": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "fused": {
+        "value": null,
+        "n_samples": 0,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    },
+    "degradation": {
+      "audio_snr": {
+        "clean": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "20": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "10": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "5": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        }
+      },
+      "image_blur": {
+        "clean": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "1": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "2": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "3": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        }
+      },
+      "image_occlusion": {
+        "clean": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "1": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "2": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        },
+        "3": {
+          "top_1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "macro_f1": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "balanced_accuracy": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          },
+          "probability_coverage": {
+            "value": null,
+            "n_samples": 0,
+            "split": "test",
+            "seed": 42,
+            "timestamp": "2026-12-19T22:17:21.220811+00:00",
+            "n": 0,
+            "mean": null,
+            "std": null
+          }
+        }
+      }
+    },
+    "missing_calibrated_predictions": {
+      "value": 0.0,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 3,
+      "mean": 0.0,
+      "std": 0.0
+    }
+  },
+  "clustering_quality": {
+    "without_ssl": {
+      "silhouette": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "ari": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "nmi": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "purity": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "cluster_count": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "heldout_cluster_count": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "heldout_species_count": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "environmental_artifact_fraction": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    },
+    "with_ssl": {
+      "silhouette": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "ari": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "nmi": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "purity": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "cluster_count": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "heldout_cluster_count": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "heldout_species_count": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "environmental_artifact_fraction": {
+        "value": null,
+        "n_samples": 0,
+        "split": "discovery",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    },
+    "injected_artifact_caught": {
+      "value": true,
+      "n_samples": 5,
+      "split": "synthetic_control",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 1
+    },
+    "holdout_draws": [
+      {
+        "species": [
+          "red deer",
+          "roe deer"
+        ],
+        "scores": {
+          "without_ssl": {
+            "silhouette": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "ari": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "nmi": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "purity": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_species_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "environmental_artifact_fraction": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          },
+          "with_ssl": {
+            "silhouette": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "ari": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "nmi": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "purity": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_species_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "environmental_artifact_fraction": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          }
+        }
+      },
+      {
+        "species": [
+          "European badger",
+          "wild boar"
+        ],
+        "scores": {
+          "without_ssl": {
+            "silhouette": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "ari": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "nmi": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "purity": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_species_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "environmental_artifact_fraction": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          },
+          "with_ssl": {
+            "silhouette": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "ari": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "nmi": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "purity": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_species_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "environmental_artifact_fraction": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          }
+        }
+      },
+      {
+        "species": [
+          "European badger",
+          "roe deer"
+        ],
+        "scores": {
+          "without_ssl": {
+            "silhouette": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "ari": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "nmi": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "purity": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_species_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "environmental_artifact_fraction": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          },
+          "with_ssl": {
+            "silhouette": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "ari": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "nmi": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "purity": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_cluster_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "heldout_species_count": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            },
+            "environmental_artifact_fraction": {
+              "value": null,
+              "n_samples": 0,
+              "split": "discovery",
+              "seed": 42,
+              "timestamp": "2026-12-19T22:17:21.220811+00:00",
+              "n": 0,
+              "mean": null,
+              "std": null
+            }
+          }
+        }
+      }
+    ]
+  },
+  "explainability": {
+    "explanation_coverage": {
+      "value": null,
+      "n_samples": 0,
+      "split": "manifest",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "evidence_breakdown_coverage": {
+      "value": null,
+      "n_samples": 0,
+      "split": "manifest",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "consistency_pass_rate": {
+      "value": null,
+      "n_samples": 0,
+      "split": "manifest",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "investigation_queue": {
+      "hidden_share_top_20": {
+        "value": null,
+        "n_samples": 0,
+        "split": "review_queue",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "hidden_share_top_50": {
+        "value": null,
+        "n_samples": 0,
+        "split": "review_queue",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      }
+    }
+  },
+  "system": {
+    "status": "missing_embeddings",
+    "fixture": true,
+    "fast": true,
+    "seed": 42,
+    "timestamp": "2026-12-19T22:17:21.220811+00:00",
+    "failures_by_draw": [
+      "insufficient cached train or validation embeddings",
+      "insufficient cached train or validation embeddings",
+      "insufficient cached train or validation embeddings"
+    ],
+    "score_fingerprint": "a7f46960217070b0884b9b19a612cbf6e2fe48e46371db4da3fcdb301ba6eb73",
+    "events_processed": {
+      "value": 0.0,
+      "n_samples": 0,
+      "split": "manifest",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 1,
+      "mean": 0.0,
+      "std": null
+    },
+    "test_events_scored": {
+      "value": 0.0,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 1,
+      "mean": 0.0,
+      "std": null
+    },
+    "draws_requested": {
+      "value": 3.0,
+      "n_samples": 3,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 1,
+      "mean": 3.0,
+      "std": null
+    },
+    "draws_scored": {
+      "value": 0.0,
+      "n_samples": 3,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 1,
+      "mean": 0.0,
+      "std": null
+    },
+    "synthetically_paired_events": {
+      "value": 36.0,
+      "n_samples": 40,
+      "split": "manifest",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 1,
+      "mean": 36.0,
+      "std": null
+    },
+    "wall_clock_seconds_per_stage": {
+      "ingest": {
+        "value": null,
+        "n_samples": 0,
+        "split": "pipeline",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "adaption": {
+        "value": null,
+        "n_samples": 0,
+        "split": "pipeline",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "embed": {
+        "value": null,
+        "n_samples": 0,
+        "split": "pipeline",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "train": {
+        "value": null,
+        "n_samples": 0,
+        "split": "pipeline",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "predict": {
+        "value": null,
+        "n_samples": 0,
+        "split": "pipeline",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "cluster": {
+        "value": null,
+        "n_samples": 0,
+        "split": "pipeline",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "explain": {
+        "value": null,
+        "n_samples": 0,
+        "split": "pipeline",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "evaluate": {
+        "value": 6.367474,
+        "n_samples": 1,
+        "split": "pipeline",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 1,
+        "mean": 6.367474,
+        "std": null
+      }
+    },
+    "failures": {
+      "corrupt_files": {
+        "value": null,
+        "n_samples": 0,
+        "split": "ingest",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "duplicates_removed": {
+        "value": null,
+        "n_samples": 0,
+        "split": "ingest",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "missing_values_total": {
+        "value": null,
+        "n_samples": 0,
+        "split": "ingest",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "missing_files": {
+        "value": null,
+        "n_samples": 0,
+        "split": "ingest",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 0,
+        "mean": null,
+        "std": null
+      },
+      "manifest_corrupt_media": {
+        "value": 0.0,
+        "n_samples": 76,
+        "split": "manifest",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 1,
+        "mean": 0.0,
+        "std": null
+      },
+      "manifest_missing_file": {
+        "value": 0.0,
+        "n_samples": 76,
+        "split": "manifest",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 1,
+        "mean": 0.0,
+        "std": null
+      },
+      "manifest_zero_length": {
+        "value": 0.0,
+        "n_samples": 76,
+        "split": "manifest",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 1,
+        "mean": 0.0,
+        "std": null
+      },
+      "audio": {
+        "corrupt_media": {
+          "value": null,
+          "n_samples": 0,
+          "split": "embed",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "missing_file": {
+          "value": null,
+          "n_samples": 0,
+          "split": "embed",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "zero_length": {
+          "value": null,
+          "n_samples": 0,
+          "split": "embed",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      },
+      "image": {
+        "corrupt_media": {
+          "value": null,
+          "n_samples": 0,
+          "split": "embed",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "missing_file": {
+          "value": null,
+          "n_samples": 0,
+          "split": "embed",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        },
+        "zero_length": {
+          "value": null,
+          "n_samples": 0,
+          "split": "embed",
+          "seed": 42,
+          "timestamp": "2026-12-19T22:17:21.220811+00:00",
+          "n": 0,
+          "mean": null,
+          "std": null
+        }
+      },
+      "degradation": {
+        "value": {},
+        "n_samples": 76,
+        "split": "test",
+        "seed": 42,
+        "timestamp": "2026-12-19T22:17:21.220811+00:00",
+        "n": 1
+      }
+    },
+    "pipeline_failures": {
+      "value": null,
+      "n_samples": 0,
+      "split": "pipeline",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "reproducibility_check": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "reproducibility_scope": "Independent same-seed holdout refits and scoring on the same manifest and frozen encoder caches",
+    "evaluation_runtime_basis": "First scoring and figure-rendering run for this score fingerprint"
+  },
+  "adaptation": {
+    "forgetting_delta_points": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null,
+      "reasons": [
+        "No matching adaptation demo artifact was available. Run scripts/adaptation_demo.py."
+      ]
+    },
+    "old_class_accuracy_before": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "old_class_accuracy_after": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "new_class_accuracy_before": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "new_class_accuracy_after": {
+      "value": null,
+      "n_samples": 0,
+      "split": "test",
+      "seed": 42,
+      "timestamp": "2026-12-19T22:17:21.220811+00:00",
+      "n": 0,
+      "mean": null,
+      "std": null
+    },
+    "source": null
+  }
+}

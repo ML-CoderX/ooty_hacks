@@ -12,7 +12,7 @@ python -m pytest -q
 python -m src.pipeline --demo --offline
 python -m src.evaluate --legacy
 python -m src.acceptance --offline
-python -m streamlit run dashboard/app.py
+python -m streamlit run dashboard/app.py -- --legacy
 ```
 
 Offline inference requires the sample inventory, media, and matching feature cache. To build those assets from source, install `requirements-models.txt` and put FFmpeg on your PATH. Download the NACTI CSV ZIP from its dataset page, then run the following commands.
