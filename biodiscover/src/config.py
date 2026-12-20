@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import os
 from pathlib import Path
 from typing import Annotated
 
@@ -239,8 +240,8 @@ class ProjectConfig(Contract):
 
 @lru_cache(maxsize=1)
 def get_config() -> ProjectConfig:
-    """Read config.yaml once, resolving configured paths from the project root."""
-    path = ROOT / "config.yaml"
+    """Read the selected YAML once and resolve paths from the project root."""
+    path = ROOT / os.environ.get("BIODISCOVER_CONFIG", "config.yaml")
     config = ProjectConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
     resolved = {name: (ROOT / value).resolve() for name, value in config.paths if value is not None}
     return config.model_copy(update={"paths": Paths(**resolved)})

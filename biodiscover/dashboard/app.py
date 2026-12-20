@@ -66,8 +66,11 @@ def main(root: Path | None = None) -> None:
         use_live = st.toggle("View live review copy", disabled=not live, key="live_view")
     data = load_dashboard(root, root / "outputs_live" if use_live and live else None)
     st.title("Biodiscover")
+    audit = data.artifacts.get("audit")
     if data.stub:
         st.warning("Stub outputs · synthetic demonstration data")
+    elif isinstance(audit, dict) and audit.get("dataset") == "real":
+        st.caption("Real wildlife media · recordings and camera-trap images are independent observations.")
     if use_live and live:
         st.info("Viewing the live review copy in outputs_live/.")
     if notice := st.session_state.pop("review_notice", None):

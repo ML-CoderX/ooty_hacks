@@ -234,7 +234,9 @@ def main() -> None:
     """Parse flags and run the selected stage or pipeline."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stub", action="store_true", help="Use deterministic synthetic data and outputs")
-    parser.add_argument("--dataset", metavar="NAME", help="Registered ingestion adapter")
+    parser.add_argument(
+        "--dataset", metavar="NAME", help="real for unpaired sources, demo for synthetic pairs, or a registered adapter",
+    )
     parser.add_argument("--skip-embed", action="store_true", help="Skip embedding and reuse existing cache")
     parser.add_argument("--holdout-species", type=int, default=0, metavar="N", help="Number of withheld species")
     parser.add_argument("--stage", choices=STAGES, help="Run a single stage using existing artifacts")

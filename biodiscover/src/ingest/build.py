@@ -23,6 +23,7 @@ from .pairing import UNUSABLE, assign_splits, build_demo_events, load_species_ma
 
 LOG = get_logger(__name__)
 DEMO_ADAPTERS = ("birdclef", "esc50", "camera_trap")
+REAL_ADAPTERS = ("birdclef", "audio_index", "esc50", "camera_trap")
 
 
 def _paths_for_demo(config: ProjectConfig, fixture: bool, require_real: bool) -> tuple[ProjectConfig, bool]:
@@ -51,7 +52,7 @@ def _inputs(config: ProjectConfig, adapter_names: tuple[str, ...]) -> tuple[pd.D
         except FileNotFoundError:
             if len(adapter_names) == 1:
                 raise
-            LOG.warning("Demo adapter %s has no local source files", name)
+            LOG.warning("Adapter %s has no local source files", name)
             missing.append(name)
             continue
         counts[name] = len(frame)
@@ -74,13 +75,14 @@ def build_dataset(
     config: ProjectConfig, dataset: str, *, fixture: bool = False, require_real: bool = False,
     holdout_count: int = 0,
 ) -> tuple[Path, dict[str, Any]]:
-    """Build, audit and validate a real adapter or the synthetic-pairing demo."""
+    """Build and validate a source adapter, native events, or the pairing demo."""
     mappings = load_species_map(config.paths.data / "species_map.csv") if dataset == "demo" else []
     source_config, using_fixture = _paths_for_demo(config, fixture, require_real) if dataset == "demo" else (config, False)
     injected = prepare_fixture(source_config.paths.data, mappings) if using_fixture else None
     if using_fixture:
         LOG.info("Using the generated data-layer acceptance fixture")
-    frame, source_counts, missing = _inputs(source_config, DEMO_ADAPTERS if dataset == "demo" else (dataset,))
+    adapters = {"demo": DEMO_ADAPTERS, "real": REAL_ADAPTERS}.get(dataset, (dataset,))
+    frame, source_counts, missing = _inputs(source_config, adapters)
     cleaned, audit = clean_manifest(
         frame, synonyms=load_synonyms(config.paths.data / "label_synonyms.csv"),
         site_lookup=load_site_lookup(source_config.paths.data / "site_metadata.csv"),
@@ -131,7 +133,9 @@ def build_dataset(
 def main() -> None:
     """Run the manifest build for the named adapter or pairing demo."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", required=True, help="demo, birdclef, esc50, camera_trap, ena24 or organizer")
+    parser.add_argument(
+        "--dataset", required=True, help="demo, real, birdclef, audio_index, esc50, camera_trap, ena24 or organizer",
+    )
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--fixture", action="store_true", help="Build demo from generated acceptance media")
     modes.add_argument("--require-real", action="store_true", help="Fail if no downloaded demo sources exist")

@@ -1,5 +1,6 @@
 """Registry for dataset adapters."""
 
+from .audio_index import AudioIndexAdapter
 from .base import DatasetAdapter
 from .birdclef import BirdCLEFAdapter
 from .camera_trap import CameraTrapAdapter
@@ -7,6 +8,7 @@ from .esc50 import ESC50Adapter
 from .organizer import OrganizerAdapter
 
 _ADAPTERS: dict[str, type[DatasetAdapter]] = {
+    "audio_index": AudioIndexAdapter,
     "birdclef": BirdCLEFAdapter,
     "esc50": ESC50Adapter,
     "camera_trap": CameraTrapAdapter,

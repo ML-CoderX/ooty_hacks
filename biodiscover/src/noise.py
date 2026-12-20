@@ -62,7 +62,7 @@ def _target(row: ManifestRow) -> int | None:
     source = row.source_dataset.casefold()
     if source == "esc50" and row.label in {f"noise:{label}" for label in NOISE_CLASSES}:
         return 0
-    if source in {"birdclef-2024", "birdclef-local"} and row.label and not is_noise_label(row.label):
+    if source in {"birdclef-2024", "birdclef-local", "wikimedia-commons"} and row.label and not is_noise_label(row.label):
         return 1
     return None
 
@@ -86,7 +86,7 @@ def fit_noise_classifier(
     splits = {row.id: row.split for row in rows}
     labeled = windows[windows["id"].map(labels).notna()].copy()
     if labeled.empty:
-        return None, {"status": "unmeasured", "reason": "missing_real_birdclef_or_esc50_training_windows"}
+        return None, {"status": "unmeasured", "reason": "missing_labeled_bird_or_esc50_training_windows"}
     labeled["target"] = labeled["id"].map(labels).astype(int)
     labeled["group"] = labeled["id"].map(groups)
     labeled["split"] = labeled["id"].map(splits)

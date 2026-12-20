@@ -97,6 +97,27 @@ def test_camera_adapter_indexes_original_label_and_empty_frames(config: ProjectC
     assert rows[0].site_id == "camera-a"
 
 
+def test_real_build_keeps_sources_labels_and_events_separate(config: ProjectConfig) -> None:
+    raw = config.paths.data / "raw"
+    audio = _wav(raw / "audio_index" / "call.wav")
+    pd.DataFrame([{"path": audio.name, "label": "Great Tit", "source_dataset": "wikimedia-commons"}]).to_csv(
+        audio.parent / "labels.csv", index=False,
+    )
+    photo = raw / "images" / "elk.png"
+    photo.parent.mkdir()
+    Image.new("RGB", (8, 8)).save(photo)
+    pd.DataFrame([{"path": photo.name, "label": "Elk", "source_dataset": "nacti", "site_id": "camera-a"}]).to_csv(
+        photo.parent / "labels.csv", index=False,
+    )
+    path, audit = build_dataset(config.model_copy(update={"holdout_species": ["elk"]}), "real")
+    table = pq.read_table(path)
+    rows = validate_manifest(table.to_pandas())
+    assert table.schema.metadata[b"fixture"] == b"false" and not audit["fixture"]
+    assert {row.source_dataset: row.label for row in rows} == {"wikimedia-commons": "great tit", "nacti": "elk"}
+    assert len({row.event_id for row in rows}) == 2 and not any(row.synthetic_pairing for row in rows)
+    assert next(row for row in rows if row.label == "elk").split == "test"
+
+
 def test_organizer_stub_has_an_explicit_dataset_swap_error(config: ProjectConfig) -> None:
     with pytest.raises(NotImplementedError, match="Prompt 12"):
         get_adapter("organizer")(config).build_manifest()

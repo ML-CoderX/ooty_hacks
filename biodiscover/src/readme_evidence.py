@@ -36,7 +36,7 @@ def collect_readme_evidence(inputs: Path, manifest: Path) -> dict:
     digest = hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else None
     audit = _load(inputs / "data_audit.json", {})
     audit_matches = digest is not None and audit.get("manifest_sha256") == digest
-    audit_fields = ("fixture", "manifest_rows", "duplicates_removed", "corrupt_files", "missing_values_total")
+    audit_fields = ("dataset", "fixture", "manifest_rows", "duplicates_removed", "corrupt_files", "missing_values_total")
     summary = {key: audit[key] for key in audit_fields if key in audit} if audit_matches else {}
     missing = audit.get("missing_value_rates", {}) if audit_matches else {}
     summary["missing_value_rates"] = {key: value for key, value in sorted(missing.items()) if value}

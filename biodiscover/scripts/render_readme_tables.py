@@ -152,11 +152,13 @@ def _adaption(report: dict, metadata: dict) -> str:
             f"{metric(report, f'{effect}.{arm}.heldout_novelty_auroc')} |"
             for arm in ("without_adaption", "with_adaption")]
     unresolved = ", ".join(metadata.get("unverified_fact_fields", [])) or "none exported in the review file"
+    review = ("This run has no provider export. [Adaption run log](outputs/adaption_log.json)"
+              if log.get("status") in {"disabled", "stub_pipeline"} else
+              f"Unverified exported fields in the review file — {unresolved}. [Review CSV](outputs/adaption_review.csv)")
     return ("\n".join([
         receipt + ". [Adaption run log](outputs/adaption_log.json)",
         "",
-        f"Unverified exported fields in the review file — {unresolved}. "
-        "[Review CSV](outputs/adaption_review.csv) · [Ablation keys](outputs/metrics.json)",
+        review + " · [Ablation keys](outputs/metrics.json)",
         "",
         "| Arm | Few-shot accuracy | Held-out novelty AUROC |", "| --- | ---: | ---: |", *rows,
         "",
@@ -171,6 +173,9 @@ def blocks(report: dict, markdown: str) -> dict[str, str]:
     system = report["system"]
     runtime = data.get("environment", {})
     audit = data.get("audit", {})
+    real_snapshot = audit.get("dataset") == "real"
+    ingest = "--dataset real" if real_snapshot else "--dataset demo --require-real"
+    render = "" if real_snapshot else " --require-measured"
     examples = data.get("examples", {})
     weights = data.get("priority_weights", {})
     results = " · ".join(f"{name} **{metric(report, key)}**" for name, key in HEADLINES)
@@ -227,9 +232,10 @@ def blocks(report: dict, markdown: str) -> dict[str, str]:
         "reviewer-budget": "\n".join((
             f"> Target on prepared real-data caches **{shown(data.get('reviewer_target_minutes'))} minutes**. "
             f"Current grading status **{shown(system['status'])}**. [Grading report](outputs/metrics.json)",
-            ">", "> From the Biodiscover project directory, with dependencies and real feature caches prepared, run in order.",
-            ">", "> ~~~bash", "> python -m src.ingest.build --dataset demo --require-real", "> python evaluate.py --fast",
-            "> python scripts/render_readme_tables.py --require-measured", "> ~~~",
+            ">", "> From the Biodiscover project directory, with dependencies and real feature caches prepared, run in order."
+            + (" Select the local real-data profile described in Quick start." if real_snapshot else ""),
+            ">", "> ~~~bash", f"> python -m src.ingest.build {ingest}", "> python evaluate.py --fast",
+            f"> python scripts/render_readme_tables.py{render}", "> ~~~",
         )),
         "entry-dir": "",
     }

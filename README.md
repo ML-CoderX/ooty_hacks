@@ -1,10 +1,20 @@
 # Biodiscover — Beyond the Canopy
 
 <!-- review:headline:start -->
-Biodiscover reads a manifest of wildlife audio, camera-trap images, and field metadata. It produces known, novel, noise, or ambiguous decisions, groups unfamiliar observations, and ranks them for review. Its adaptive mechanisms are a validation-fitted open-set gate, quality-dependent modality weighting, and reviewer-driven class growth using cached embeddings. Report status **missing_embeddings** · scored draws **0**. Fused accuracy **n/a** · novelty AUROC **n/a** · recall at the FPR target **n/a** · fused gain **n/a** · cluster ARI **n/a** · ECE **n/a**. [Prediction contract](biodiscover/src/schema.py) · [Pipeline](biodiscover/src/pipeline.py) · [Grading report](biodiscover/outputs/metrics.json)
+Biodiscover reads a manifest of wildlife audio, camera-trap images, and field metadata. It produces known, novel, noise, or ambiguous decisions, groups unfamiliar observations, and ranks them for review. Its adaptive mechanisms are a validation-fitted open-set gate, quality-dependent modality weighting, and reviewer-driven class growth using cached embeddings. Report status **measured** · scored draws **1**. Fused accuracy **0.625** · novelty AUROC **0.5416666666666666** · recall at the FPR target **0.1111111111111111** · fused gain **n/a** · cluster ARI **-0.14107883817427386** · ECE **0.26042446534898434**. [Prediction contract](biodiscover/src/schema.py) · [Pipeline](biodiscover/src/pipeline.py) · [Grading report](biodiscover/outputs/metrics.json)
 <!-- review:headline:end -->
 
 ## Quick start
+
+### View the prepared real-data run
+
+From the Biodiscover directory, launch the dashboard with `python -m streamlit run dashboard/app.py`. It reads the saved manifest and predictions and needs only the dashboard and media playback dependencies. [Dashboard](biodiscover/dashboard/app.py)
+
+The local real-data profile uses `BIODISCOVER_CONFIG=data/real_run/config.yaml`. With that profile selected, run `python -m src.pipeline --dataset real --skip-embed` to reuse the prepared embeddings, or omit `--skip-embed` to fill missing entries with the downloaded checkpoints. `python evaluate.py --fast` scores the prepared holdout. The `real` dataset ingests native labels and independent events. [Config loader](biodiscover/src/config.py) · [Ingestion](biodiscover/src/ingest/build.py) · [Evaluation](biodiscover/evaluate.py)
+
+The prepared audio comes from individually attributed Wikimedia Commons bird recordings and from ESC-50 environmental clips. The camera-trap sample comes from NACTI. Each observation has a single modality, so this run leaves paired fusion gain and dropout metrics unmeasured. [Recording index adapter](biodiscover/src/ingest/audio_index.py) · [ESC-50](https://github.com/karolpiczak/ESC-50) · [NACTI](https://lila.science/datasets/nacti) · [Ablation code](biodiscover/src/benchmark.py)
+
+### Set up a dataset from scratch
 
 <!-- review:entry-dir:start -->
 Run commands from [biodiscover/](biodiscover/).
@@ -29,7 +39,7 @@ streamlit run dashboard/app.py
 [The downloader](biodiscover/scripts/download_data.py) records Kaggle setup requirements and source availability. [The stage runner](biodiscover/run_all.sh) defaults to the demo dataset and writes to [outputs/](biodiscover/outputs) and [the embedding cache](biodiscover/cache/embeddings). To inspect the fixture separately, run the pipeline with the stub flag. The dashboard marks those records visibly. [Dashboard](biodiscover/dashboard/app.py)
 
 <!-- review:runtime:start -->
-Recorded evaluator time **6.99083 seconds** for this report. Host **Windows AMD64** · CPU `Intel64 Family 6 Model 186 Stepping 2, GenuineIntel`. Cold download and real-data end-to-end runtime are unmeasured in this checkout. [Stage timing](biodiscover/outputs/metrics.json)
+Recorded evaluator time **87.879224 seconds** for this report. Host **Windows AMD64** · CPU `Intel64 Family 6 Model 186 Stepping 2, GenuineIntel`. Cold download and real-data end-to-end runtime are unmeasured in this checkout. [Stage timing](biodiscover/outputs/metrics.json)
 <!-- review:runtime:end -->
 
 ## Rubric map
@@ -37,13 +47,13 @@ Recorded evaluator time **6.99083 seconds** for this report. Host **Windows AMD6
 <!-- review:rubric:start -->
 | Criterion | What we built | Where in code | Evidence |
 | --- | --- | --- | --- |
-| Known-species accuracy | Calibrated modality heads and a fused posterior | [`SpeciesHead.probabilities`](biodiscover/src/classify.py) | [`known_species_recognition.fused.top_1`](biodiscover/outputs/metrics.json) = **n/a** · [Figure](biodiscover/outputs/figures/confusion_matrix_fused.png) |
-| Unknown-species detection | Classwise open-set gates and held-out novelty evaluation | [`fit_thresholds`](biodiscover/src/novelty.py) | [`unknown_detection.auroc`](biodiscover/outputs/metrics.json) = **n/a** · [Figure](biodiscover/outputs/figures/roc_novelty.png) |
+| Known-species accuracy | Calibrated modality heads and a fused posterior | [`SpeciesHead.probabilities`](biodiscover/src/classify.py) | [`known_species_recognition.fused.top_1`](biodiscover/outputs/metrics.json) = **0.625** · [Figure](biodiscover/outputs/figures/confusion_matrix_fused.png) |
+| Unknown-species detection | Classwise open-set gates and held-out novelty evaluation | [`fit_thresholds`](biodiscover/src/novelty.py) | [`unknown_detection.auroc`](biodiscover/outputs/metrics.json) = **0.5416666666666666** · [Figure](biodiscover/outputs/figures/roc_novelty.png) |
 | Multimodal integration | Quality-weighted pooling, dropout, conflict handling and a soft prior | [`combine_modalities`](biodiscover/src/fusion.py) | [`multimodal_integration.fused_gain_over_best_single`](biodiscover/outputs/metrics.json) = **n/a** · [Figure](biodiscover/outputs/figures/ablation_bar.png) |
-| Noise resilience and uncertainty | Background scoring, media degradation and calibration | [`_degrade, _score_fold`](biodiscover/src/benchmark.py) | [`noise_and_uncertainty.ece`](biodiscover/outputs/metrics.json) = **n/a** · [Figure](biodiscover/outputs/figures/reliability_diagram.png) |
-| Biological pattern clustering | Shared-modality geometry, optional SSL and artifact screening | [`discover`](biodiscover/src/cluster.py) | [`clustering_quality.without_ssl.ari`](biodiscover/outputs/metrics.json) = **n/a** · [Figure](biodiscover/outputs/figures/cluster_umap.png) |
-| Explainability and scientific reasoning | Numeric evidence pointers and a ranked, filtered queue | [`explain_all`](biodiscover/src/explain.py) | [`explainability.consistency_pass_rate`](biodiscover/outputs/metrics.json) = **n/a** · [Figure](biodiscover/outputs/figures/dashboard_static/investigation_queue.png) |
-| Overall functionality and innovation | Stage runner, cached encoders, reviewer UI and online class growth | [`run_pipeline`](biodiscover/src/pipeline.py) | [`system.test_events_scored`](biodiscover/outputs/metrics.json) = **0** · [Figure](biodiscover/outputs/figures/dashboard_static/cluster_umap.html) |
+| Noise resilience and uncertainty | Background scoring, media degradation and calibration | [`_degrade, _score_fold`](biodiscover/src/benchmark.py) | [`noise_and_uncertainty.ece`](biodiscover/outputs/metrics.json) = **0.26042446534898434** · [Figure](biodiscover/outputs/figures/reliability_diagram.png) |
+| Biological pattern clustering | Shared-modality geometry, optional SSL and artifact screening | [`discover`](biodiscover/src/cluster.py) | [`clustering_quality.without_ssl.ari`](biodiscover/outputs/metrics.json) = **-0.14107883817427386** · [Figure](biodiscover/outputs/figures/cluster_umap.png) |
+| Explainability and scientific reasoning | Numeric evidence pointers and a ranked, filtered queue | [`explain_all`](biodiscover/src/explain.py) | [`explainability.consistency_pass_rate`](biodiscover/outputs/metrics.json) = **1** · [Figure](biodiscover/outputs/figures/dashboard_static/investigation_queue.png) |
+| Overall functionality and innovation | Stage runner, cached encoders, reviewer UI and online class growth | [`run_pipeline`](biodiscover/src/pipeline.py) | [`system.test_events_scored`](biodiscover/outputs/metrics.json) = **23** · [Figure](biodiscover/outputs/figures/dashboard_static/cluster_umap.html) |
 <!-- review:rubric:end -->
 
 ## Problem-statement checklist
@@ -116,22 +126,22 @@ Human review → live copy → head and gate updates using cached features
 - **Online class growth.** A verified candidate can be named by a reviewer. Promotion keeps reviewed train and validation events disjoint, replays old classes, refits lightweight heads, and updates the gate using cached features. The adaptation demo evaluates old and new classes on reserved events. [Promotion](biodiscover/src/adapt.py) · [Adaptation demo](biodiscover/scripts/adaptation_demo.py)
 
 <!-- review:mechanisms:start -->
-Validation gates — [`unknown_detection.gate_comparison.adaptive_per_class.hidden_novel_recall`](biodiscover/outputs/metrics.json) = **n/a** against [`unknown_detection.gate_comparison.global_threshold.hidden_novel_recall`](biodiscover/outputs/metrics.json) = **n/a**. Quality weighting — [`multimodal_integration.ablations.fused_equal.top_1`](biodiscover/outputs/metrics.json) = **n/a** against [`multimodal_integration.ablations.fused_adaptive.top_1`](biodiscover/outputs/metrics.json) = **n/a**. Class growth — [`adaptation.forgetting_delta_points`](biodiscover/outputs/metrics.json) = **n/a** and [`adaptation.new_class_accuracy_after`](biodiscover/outputs/metrics.json) = **n/a**.
+Validation gates — [`unknown_detection.gate_comparison.adaptive_per_class.hidden_novel_recall`](biodiscover/outputs/metrics.json) = **0** against [`unknown_detection.gate_comparison.global_threshold.hidden_novel_recall`](biodiscover/outputs/metrics.json) = **0**. Quality weighting — [`multimodal_integration.ablations.fused_equal.top_1`](biodiscover/outputs/metrics.json) = **n/a** against [`multimodal_integration.ablations.fused_adaptive.top_1`](biodiscover/outputs/metrics.json) = **n/a**. Class growth — [`adaptation.forgetting_delta_points`](biodiscover/outputs/metrics.json) = **n/a** and [`adaptation.new_class_accuracy_after`](biodiscover/outputs/metrics.json) = **n/a**.
 <!-- review:mechanisms:end -->
 
 **Adaption Labs.** The pilot submits species questions and supplied seed answers, with visual descriptions and ecological fields separated by topic. A successful run supplies an export. The client validates the receipt, matches returned rows to seed questions, and requires HTTPS source links before the advice enters review. Machine-supplied habitat, season, range, activity and description claims stay unverified. The optional vision ablation compares the same test events with and without source-backed description blending. [Species seed](biodiscover/data/adaption/species_seed.csv) · [Provider stage](biodiscover/src/adaption_stage.py) · [Evidence projection](biodiscover/src/adaption_knowledge.py) · [Ablation](biodiscover/src/evaluate.py)
 
 <!-- review:adaption:start -->
-Mode **skipped** · Status **missing_api_key** · Dataset ID **n/a** · Run ID **n/a** · Prepared rows **30** · Export rows **n/a** · Quality before **n/a** · Quality after **n/a**. [Adaption run log](biodiscover/outputs/adaption_log.json)
+Mode **skipped** · Status **disabled** · Dataset ID **n/a** · Run ID **n/a** · Prepared rows **n/a** · Export rows **n/a** · Quality before **n/a** · Quality after **n/a**. [Adaption run log](biodiscover/outputs/adaption_log.json)
 
-Unverified exported fields in the review file — none exported in the review file. [Review CSV](biodiscover/outputs/adaption_review.csv) · [Ablation keys](biodiscover/outputs/metrics.json)
+This run has no provider export. [Adaption run log](biodiscover/outputs/adaption_log.json) · [Ablation keys](biodiscover/outputs/metrics.json)
 
 | Arm | Few-shot accuracy | Held-out novelty AUROC |
 | --- | ---: | ---: |
 | without adaption | n/a | n/a |
 | with adaption | n/a | n/a |
 
-Ablation status **unmeasured**. Reason **synthetic_manifest**.
+Ablation status **unmeasured**. Reason **no_matching_ablation**.
 <!-- review:adaption:end -->
 
 ## Data
@@ -142,10 +152,10 @@ Ablation status **unmeasured**. Reason **synthetic_manifest**.
 | [ESC environmental audio](https://github.com/karolpiczak/ESC-50#license) | Allowlisted environmental background clips. The full collection uses Creative Commons Attribution–NonCommercial. The separately designated subset uses attribution-only terms. [Noise adapter](biodiscover/src/ingest/esc50.py) |
 | [ENA camera traps](https://lila.science/datasets/ena24detection) | Eastern North American wildlife images and explicit empty frames. Community Data License Agreement, permissive variant. [Image adapter](biodiscover/src/ingest/camera_trap.py) |
 
-The sources above are configured acquisition targets. The current [download report](biodiscover/data/raw/DOWNLOAD_REPORT.json) records a credential blocker for BirdCLEF. The saved predictions come from the generated fixture. Flagged cross-source pairings and demo species mappings exercise multimodal behavior. Same-species identity and joint occurrence still require field evidence. [Fixture generator](biodiscover/src/stub.py) · [Mapping](biodiscover/data/species_map.csv) · [Pairing code](biodiscover/src/ingest/pairing.py)
+The current [download report](biodiscover/data/raw/DOWNLOAD_REPORT.json) records the prepared sources and the BirdCLEF credential blocker. The saved real predictions preserve each source's labels and media independently. The separate demo mode supports flagged cross-source pairings and demo species mappings to exercise multimodal behavior. [Real ingest](biodiscover/src/ingest/build.py) · [Mapping](biodiscover/data/species_map.csv) · [Pairing code](biodiscover/src/ingest/pairing.py)
 
 <!-- review:audit:start -->
-Fixture **yes** · media rows **76** · duplicates removed **0** · corrupt files **n/a**. Missing-value fractions by column — label 0.15789473684210525. [Ingest audit](biodiscover/outputs/data_audit.json) · [Report snapshot](biodiscover/outputs/metrics.json)
+Fixture **no** · media rows **75** · duplicates removed **0** · corrupt files **0**. Missing-value fractions by column — altitude_m 1, habitat 1, label 0.10666666666666667, lat 1, lon 1, season 1, site_id 0.5466666666666666, timestamp 1. [Ingest audit](biodiscover/outputs/data_audit.json) · [Report snapshot](biodiscover/outputs/metrics.json)
 <!-- review:audit:end -->
 
 **New data.** Implement [DatasetAdapter.build_manifest](biodiscover/src/ingest/base.py) in the pre-registered [organizer adapter](biodiscover/src/ingest/organizer.py), then invoke the organizer dataset. For a different adapter name, register it in [the registry](biodiscover/src/ingest/__init__.py). The downstream contract remains [ManifestRow](biodiscover/src/schema.py).
@@ -169,24 +179,24 @@ The [grading report](biodiscover/outputs/metrics.md) compares repeated held-out 
 
 | Metric | Value | SD | Draws | Samples | Split |
 | --- | ---: | ---: | ---: | ---: | --- |
-| audio only · top 1 | n/a | n/a | 0 | 0 | test |
-| audio only · top 5 | n/a | n/a | 0 | 0 | test |
-| audio only · macro f1 | n/a | n/a | 0 | 0 | test |
-| audio only · balanced accuracy | n/a | n/a | 0 | 0 | test |
-| image only · top 1 | n/a | n/a | 0 | 0 | test |
-| image only · top 5 | n/a | n/a | 0 | 0 | test |
-| image only · macro f1 | n/a | n/a | 0 | 0 | test |
-| image only · balanced accuracy | n/a | n/a | 0 | 0 | test |
-| fused · top 1 | n/a | n/a | 0 | 0 | test |
-| fused · top 5 | n/a | n/a | 0 | 0 | test |
-| fused · macro f1 | n/a | n/a | 0 | 0 | test |
-| fused · balanced accuracy | n/a | n/a | 0 | 0 | test |
-| auroc | n/a | n/a | 0 | 0 | test |
-| aupr | n/a | n/a | 0 | 0 | test |
-| recall at 5pct fpr | n/a | n/a | 0 | 0 | test |
-| precision at 5pct fpr | n/a | n/a | 0 | 0 | test |
-| gate comparison · adaptive per class · known wrongly novel rate | n/a | n/a | 0 | 0 | test |
-| gate comparison · global threshold · known wrongly novel rate | n/a | n/a | 0 | 0 | test |
+| audio only · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| audio only · top 5 | 1.0000 | n/a | 1 | 4 | test |
+| audio only · macro f1 | 0.7333 | n/a | 1 | 4 | test |
+| audio only · balanced accuracy | 0.7500 | n/a | 1 | 4 | test |
+| image only · top 1 | 0.5000 | n/a | 1 | 4 | test |
+| image only · top 5 | 1.0000 | n/a | 1 | 4 | test |
+| image only · macro f1 | 0.5000 | n/a | 1 | 4 | test |
+| image only · balanced accuracy | 0.5000 | n/a | 1 | 4 | test |
+| fused · top 1 | 0.6250 | n/a | 1 | 8 | test |
+| fused · top 5 | 1.0000 | n/a | 1 | 8 | test |
+| fused · macro f1 | 0.6167 | n/a | 1 | 8 | test |
+| fused · balanced accuracy | 0.6250 | n/a | 1 | 8 | test |
+| auroc | 0.5417 | n/a | 1 | 17 | test |
+| aupr | 0.6243 | n/a | 1 | 17 | test |
+| recall at 5pct fpr | 0.1111 | n/a | 1 | 9 | test |
+| precision at 5pct fpr | 1.0000 | n/a | 1 | 1 | test |
+| gate comparison · adaptive per class · known wrongly novel rate | 0.2500 | n/a | 1 | 8 | test |
+| gate comparison · global threshold · known wrongly novel rate | 0.2500 | n/a | 1 | 8 | test |
 
 ### Modality dropout and conflict
 
@@ -201,48 +211,48 @@ The [grading report](biodiscover/outputs/metrics.md) compares repeated held-out 
 | dropout · drop image 30 · top 1 | n/a | n/a | 0 | 0 | test |
 | dropout · drop image 50 · top 1 | n/a | n/a | 0 | 0 | test |
 | fused gain over best single | n/a | n/a | 0 | 0 | test |
-| conflicts · count | 0.0000 | 0.0000 | 3 | 0 | test |
-| conflicts · resolved correctly | 0.0000 | 0.0000 | 3 | 0 | test |
+| conflicts · count | 0.0000 | n/a | 1 | 23 | test |
+| conflicts · resolved correctly | 0.0000 | n/a | 1 | 0 | test |
 
 ### Noise robustness and calibration
 
 | Metric | Value | SD | Draws | Samples | Split |
 | --- | ---: | ---: | ---: | ---: | --- |
-| biological vs noise · noise · f1 | n/a | n/a | 0 | 0 | test |
-| biological vs noise · biological · f1 | n/a | n/a | 0 | 0 | test |
-| ece | n/a | n/a | 0 | 0 | test |
-| confidence error auroc | n/a | n/a | 0 | 0 | test |
-| degradation · audio snr · clean · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · audio snr · 20 · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · audio snr · 10 · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · audio snr · 5 · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · image blur · clean · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · image blur · 1 · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · image blur · 2 · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · image blur · 3 · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · image occlusion · clean · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · image occlusion · 1 · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · image occlusion · 2 · top 1 | n/a | n/a | 0 | 0 | test |
-| degradation · image occlusion · 3 · top 1 | n/a | n/a | 0 | 0 | test |
+| biological vs noise · noise · f1 | 0.8000 | n/a | 1 | 4 | test |
+| biological vs noise · biological · f1 | 0.9444 | n/a | 1 | 19 | test |
+| ece | 0.2604 | n/a | 1 | 8 | test |
+| confidence error auroc | 1.0000 | n/a | 1 | 4 | test |
+| degradation · audio snr · clean · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| degradation · audio snr · 20 · top 1 | 0.5000 | n/a | 1 | 4 | test |
+| degradation · audio snr · 10 · top 1 | 0.2500 | n/a | 1 | 4 | test |
+| degradation · audio snr · 5 · top 1 | 0.2500 | n/a | 1 | 4 | test |
+| degradation · image blur · clean · top 1 | 0.5000 | n/a | 1 | 4 | test |
+| degradation · image blur · 1 · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| degradation · image blur · 2 · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| degradation · image blur · 3 · top 1 | 0.5000 | n/a | 1 | 4 | test |
+| degradation · image occlusion · clean · top 1 | 0.5000 | n/a | 1 | 4 | test |
+| degradation · image occlusion · 1 · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| degradation · image occlusion · 2 · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| degradation · image occlusion · 3 · top 1 | 0.5000 | n/a | 1 | 4 | test |
 
 ### Clustering and online class growth
 
 | Metric | Value | SD | Draws | Samples | Split |
 | --- | ---: | ---: | ---: | ---: | --- |
-| without ssl · silhouette | n/a | n/a | 0 | 0 | discovery |
-| without ssl · ari | n/a | n/a | 0 | 0 | discovery |
-| without ssl · nmi | n/a | n/a | 0 | 0 | discovery |
-| without ssl · purity | n/a | n/a | 0 | 0 | discovery |
-| without ssl · heldout cluster count | n/a | n/a | 0 | 0 | discovery |
-| without ssl · heldout species count | n/a | n/a | 0 | 0 | discovery |
-| without ssl · environmental artifact fraction | n/a | n/a | 0 | 0 | discovery |
-| with ssl · silhouette | n/a | n/a | 0 | 0 | discovery |
-| with ssl · ari | n/a | n/a | 0 | 0 | discovery |
-| with ssl · nmi | n/a | n/a | 0 | 0 | discovery |
-| with ssl · purity | n/a | n/a | 0 | 0 | discovery |
-| with ssl · heldout cluster count | n/a | n/a | 0 | 0 | discovery |
-| with ssl · heldout species count | n/a | n/a | 0 | 0 | discovery |
-| with ssl · environmental artifact fraction | n/a | n/a | 0 | 0 | discovery |
+| without ssl · silhouette | 0.0078 | n/a | 1 | 29 | discovery |
+| without ssl · ari | -0.1411 | n/a | 1 | 11 | discovery |
+| without ssl · nmi | 0.1229 | n/a | 1 | 11 | discovery |
+| without ssl · purity | 0.1818 | n/a | 1 | 11 | discovery |
+| without ssl · heldout cluster count | 1.0000 | n/a | 1 | 11 | discovery |
+| without ssl · heldout species count | 2.0000 | n/a | 1 | 11 | discovery |
+| without ssl · environmental artifact fraction | 1.0000 | n/a | 1 | 3 | discovery |
+| with ssl · silhouette | -0.0091 | n/a | 1 | 29 | discovery |
+| with ssl · ari | -0.1411 | n/a | 1 | 11 | discovery |
+| with ssl · nmi | 0.1229 | n/a | 1 | 11 | discovery |
+| with ssl · purity | 0.1818 | n/a | 1 | 11 | discovery |
+| with ssl · heldout cluster count | 1.0000 | n/a | 1 | 11 | discovery |
+| with ssl · heldout species count | 2.0000 | n/a | 1 | 11 | discovery |
+| with ssl · environmental artifact fraction | 1.0000 | n/a | 1 | 2 | discovery |
 | injected artifact caught | pass | n/a | 1 | 5 | synthetic_control |
 | forgetting delta points | n/a | n/a | 0 | 0 | test |
 | new class accuracy before | n/a | n/a | 0 | 0 | test |
@@ -260,15 +270,15 @@ These generated figures may contain unavailable-data panels. [Confusion matrices
 ## Explainability
 
 <!-- review:examples:start -->
-Synthetic stub records from [predictions.json](biodiscover/outputs/predictions.json), linked through the [report snapshot](biodiscover/outputs/metrics.json).
+Saved prediction records from [predictions.json](biodiscover/outputs/predictions.json), linked through the [report snapshot](biodiscover/outputs/metrics.json).
 
-> **Known · stub-00** — Fixture prediction of known species blackbird at 0.85 confidence. Audio contributed at weight 0.43 (1 of 1 windows biological, best segment 0.12–0.81 s) and image contributed at weight 0.57 (animal probability 0.85, 2 of 2 scored tiles support blackbird, blur score 0.28, occlusion 0.12). Image novelty 0.03 was below the 0.63 threshold for blackbird. Ecological plausibility was 0.78 with habitat montane woodland contributing 0.88 using synthetic context.
+> **Known · nacti-92c7257bb25d121170d4** — Known species cervus elaphus at 0.95 confidence. Image alone contributed at weight 1.00 (animal probability 0.70, 4 of 4 scored tiles support cervus elaphus, blur score 0.21, occlusion 0.38). Image novelty 0.25 was below the 0.57 threshold for cervus elaphus.
 
-> **Novel · stub-30** — Fixture prediction of possible novel observation with no known species assigned at 0.79 confidence (fused novelty 0.81). Audio contributed at weight 0.51 (1 of 1 windows biological, best segment 0.12–0.81 s) and image contributed at weight 0.49 (animal probability 0.79, 2 scored tiles without a species label, blur score 0.13, occlusion 0.12). Audio novelty 0.81 was above the 0.63 threshold for European badger (high novelty), with kNN distance 0.68. The observation was assigned to cluster 125 with 2 observations at 1 site (ridge), flagged as an environmental artifact.
+> **Novel · wikimedia-commons-1b363b4b4bd1ce789161** — Possible novel observation with no known species assigned at 0.73 confidence (fused novelty 0.37). Audio alone contributed at weight 1.00. Audio novelty 0.37 was above the 0.29 threshold for turdus merula (high novelty), with kNN distance 1.01. The observation was assigned to cluster 0 with 21 observations, flagged as an environmental artifact.
 
-> **Noise · stub-32** — Fixture prediction of noise with no known species assigned at 0.70 confidence. Audio contributed at weight 0.45 (no biological windows detected, 1 noise window classified as rain, strongest at 0.12–0.81 s with noise score 0.70) and image contributed at weight 0.55 (animal probability 0.30, blur score 0.14, occlusion 0.12).
+> **Noise · esc50-1bdc472162f39078f847** — Noise with no known species assigned at 1.00 confidence. Audio alone contributed at weight 1.00.
 
-> **Ambiguous · stub-27** — Fixture prediction of ambiguous observation with no known species assigned at 0.68 confidence. Audio contributed at weight 0.64 (1 of 1 windows biological, best segment 0.12–0.81 s, overlap detected in 1 window) and image contributed at weight 0.36 (animal probability 0.68, 2 of 2 scored tiles support European badger, blur score 0.21, occlusion 0.12), with lower fusion weight. Audio favored red fox (0.82) and image favored European badger (0.79), and the conflict remained unresolved at pooled margin 0.04 and audio novelty 0.35 was below the 0.37 threshold for red fox (borderline), with kNN distance 0.30.
+> **Ambiguous · wikimedia-commons-c11bc16d3ab361252a96** — Ambiguous observation with no known species assigned at 0.53 confidence. Audio alone contributed at weight 1.00. Audio novelty 0.27 was below the 0.29 threshold for parus major (borderline), with kNN distance 1.01. The observation was assigned to cluster 0 with 21 observations, flagged as an environmental artifact.
 <!-- review:examples:end -->
 
 <!-- review:priority:start -->
@@ -282,13 +292,14 @@ Cluster support uses a normalized log-size term. Recurrence uses distinct sites 
 - Cross-source demo labels and metadata are illustrative. Field co-occurrence and ecological plausibility in the Nilgiris remain unverified. [Pairing](biodiscover/src/ingest/pairing.py) · [Habitat defaults](biodiscover/data/habitat_table.csv)
 - Xeno-canto focal calls and continuous soundscapes differ in background and overlap. Transfer to field soundscapes needs a separate annotated evaluation. [BirdCLEF data](https://www.kaggle.com/competitions/birdclef-2024/data) · [Audio diagnostics](biodiscover/src/noise.py)
 - Small holdout support makes rare-class results unstable. Thresholds and hyperparameter selection use validation. Test labels supply evaluation truth. [Validation fit](biodiscover/scripts/holdout_experiment.py) · [Novelty gate](biodiscover/src/novelty.py) · [Scored supports](biodiscover/outputs/metrics.json)
+- The real-data holdout still assigns known labels to some unfamiliar observations. Use the queue as a review aid and check the four-state confusion matrix alongside ranking metrics. [Holdout scores](biodiscover/outputs/metrics.json) · [Confusion matrix](biodiscover/outputs/figures/confusion_matrix_states.png)
 - Biodiscover ships no wildlife detector. Image evidence uses tiles, and audio overlap uses approximate windows and band onsets. [Image regions](biodiscover/src/vision.py) · [Band onsets](biodiscover/src/audio_signal.py)
-- Real caches, successful provider receipts and real adaptation measurements are still missing from the current evidence. Additional work would prioritize genuine paired and unpaired field data, independent soundscape calibration, detector validation, and a blind review of novel clusters. [Report](biodiscover/outputs/metrics.json) · [Provider log](biodiscover/outputs/adaption_log.json) · [Adaptation demo](biodiscover/scripts/adaptation_demo.py)
+- The local wildlife run used frozen pretrained embeddings. It has no verified provider receipt or class-growth measurement. Additional work would prioritize paired field data, independent soundscape calibration, detector validation, and a blind review of novel clusters. [Report](biodiscover/outputs/metrics.json) · [Provider log](biodiscover/outputs/adaption_log.json) · [Adaptation demo](biodiscover/scripts/adaptation_demo.py)
 
 ## Reproducibility
 
 <!-- review:versions:start -->
-Seed **42** · Python **3.14.7**. numpy `2.4.6` · scikit-learn `1.9.1` · torch `2.13.0` · streamlit `1.57.0`. [Recorded environment](biodiscover/outputs/metrics.json)
+Seed **42** · Python **3.14.7**. numpy `2.4.6` · scikit-learn `1.9.1` · torch `2.13.0` · streamlit `1.57.0` · librosa `0.11.0` · open-clip-torch `2.31.0`. [Recorded environment](biodiscover/outputs/metrics.json)
 <!-- review:versions:end -->
 
 The versions above describe the report host. Use [config.yaml](biodiscover/config.yaml) and the install pins in [requirements.txt](biodiscover/requirements.txt). The evaluator refits the holdout experiment independently when it has scoreable caches. [Runner](biodiscover/src/benchmark.py) · [Model configuration](biodiscover/src/config.py)
@@ -316,13 +327,13 @@ Team attribution from repository history — **Saad** and **samii**. [Reviewer n
 ## For reviewers
 
 <!-- review:reviewer-budget:start -->
-> Target on prepared real-data caches **10 minutes**. Current grading status **missing_embeddings**. [Grading report](biodiscover/outputs/metrics.json)
+> Target on prepared real-data caches **10 minutes**. Current grading status **measured**. [Grading report](biodiscover/outputs/metrics.json)
 >
-> From the Biodiscover project directory, with dependencies and real feature caches prepared, run in order.
+> From the Biodiscover project directory, with dependencies and real feature caches prepared, run in order. Select the local real-data profile described in Quick start.
 >
 > ~~~bash
-> python -m src.ingest.build --dataset demo --require-real
+> python -m src.ingest.build --dataset real
 > python evaluate.py --fast
-> python scripts/render_readme_tables.py --require-measured
+> python scripts/render_readme_tables.py
 > ~~~
 <!-- review:reviewer-budget:end -->
