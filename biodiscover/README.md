@@ -1,7 +1,7 @@
 # Biodiscover — Beyond the Canopy
 
 <!-- review:headline:start -->
-Biodiscover reads a manifest of wildlife audio, camera-trap images, and field metadata. It produces known, novel, noise, or ambiguous decisions, groups unfamiliar observations, and ranks them for review. Its adaptive mechanisms are a validation-fitted open-set gate, quality-dependent modality weighting, and reviewer-driven class growth using cached embeddings. Report status **measured** · scored draws **1**. Fused accuracy **0.625** · novelty AUROC **0.5416666666666666** · recall at the FPR target **0.1111111111111111** · fused gain **n/a** · cluster ARI **-0.14107883817427386** · ECE **0.26042446534898434**. [Prediction contract](src/schema.py) · [Pipeline](src/pipeline.py) · [Grading report](outputs/metrics.json)
+Biodiscover reads a manifest of wildlife audio, camera-trap images, and field metadata. It produces known, novel, noise, or ambiguous decisions, groups unfamiliar observations, and ranks them for review. Its adaptive mechanisms are a validation-fitted open-set gate, quality-dependent modality weighting, and reviewer-driven class growth using cached embeddings. Report status **measured** · scored draws **1**. Fused accuracy **0.75** · novelty AUROC **0.53125** · recall at the FPR target **0.0625** · fused gain **n/a** · cluster ARI **0.17932283683990524** · ECE **0.26145391457714184**. [Prediction contract](src/schema.py) · [Pipeline](src/pipeline.py) · [Grading report](outputs/metrics.json)
 <!-- review:headline:end -->
 
 ## Quick start
@@ -10,7 +10,7 @@ Biodiscover reads a manifest of wildlife audio, camera-trap images, and field me
 
 From the Biodiscover directory, launch the dashboard with `python -m streamlit run dashboard/app.py`. It reads the saved manifest and predictions and needs only the dashboard and media playback dependencies. [Dashboard](dashboard/app.py)
 
-The local real-data profile uses `BIODISCOVER_CONFIG=data/real_run/config.yaml`. With that profile selected, run `python -m src.pipeline --dataset real --skip-embed` to reuse the prepared embeddings, or omit `--skip-embed` to fill missing entries with the downloaded checkpoints. `python evaluate.py --fast` scores the prepared holdout. The `real` dataset ingests native labels and independent events. [Config loader](src/config.py) · [Ingestion](src/ingest/build.py) · [Evaluation](evaluate.py)
+Run `python scripts/prepare_review.py` to prepare the attributed sample, verify the public model checkpoints, restore the checksum-matched pretrained features, and regenerate the predictions and evaluation. The `real` dataset preserves native labels and independent events. [Reviewer runner](scripts/prepare_review.py) · [Ingestion](src/ingest/build.py) · [Evaluation](evaluate.py)
 
 The prepared audio comes from individually attributed Wikimedia Commons bird recordings and from ESC-50 environmental clips. The camera-trap sample comes from NACTI. Each observation has a single modality, so this run leaves paired fusion gain and dropout metrics unmeasured. [Recording index adapter](src/ingest/audio_index.py) · [ESC-50](https://github.com/karolpiczak/ESC-50) · [NACTI](https://lila.science/datasets/nacti) · [Ablation code](src/benchmark.py)
 
@@ -35,7 +35,7 @@ streamlit run dashboard/app.py
 [The downloader](scripts/download_data.py) records Kaggle setup requirements and source availability. [The stage runner](run_all.sh) defaults to the demo dataset and writes to [outputs/](outputs/) and [the embedding cache](cache/embeddings/). To inspect the fixture separately, run the pipeline with the stub flag. The dashboard marks those records visibly. [Dashboard](dashboard/app.py)
 
 <!-- review:runtime:start -->
-Recorded evaluator time **87.879224 seconds** for this report. Host **Windows AMD64** · CPU `Intel64 Family 6 Model 186 Stepping 2, GenuineIntel`. Cold download and real-data end-to-end runtime are unmeasured in this checkout. [Stage timing](outputs/metrics.json)
+Recorded evaluator time **242.16817 seconds** for this report. Host **Windows AMD64** · CPU `Intel64 Family 6 Model 186 Stepping 2, GenuineIntel`. Cold download and real-data end-to-end runtime are unmeasured in this checkout. [Stage timing](outputs/metrics.json)
 <!-- review:runtime:end -->
 
 ## Rubric map
@@ -43,13 +43,13 @@ Recorded evaluator time **87.879224 seconds** for this report. Host **Windows AM
 <!-- review:rubric:start -->
 | Criterion | What we built | Where in code | Evidence |
 | --- | --- | --- | --- |
-| Known-species accuracy | Calibrated modality heads and a fused posterior | [`SpeciesHead.probabilities`](src/classify.py) | [`known_species_recognition.fused.top_1`](outputs/metrics.json) = **0.625** · [Figure](outputs/figures/confusion_matrix_fused.png) |
-| Unknown-species detection | Classwise open-set gates and held-out novelty evaluation | [`fit_thresholds`](src/novelty.py) | [`unknown_detection.auroc`](outputs/metrics.json) = **0.5416666666666666** · [Figure](outputs/figures/roc_novelty.png) |
+| Known-species accuracy | Calibrated modality heads and a fused posterior | [`SpeciesHead.probabilities`](src/classify.py) | [`known_species_recognition.fused.top_1`](outputs/metrics.json) = **0.75** · [Figure](outputs/figures/confusion_matrix_fused.png) |
+| Unknown-species detection | Classwise open-set gates and held-out novelty evaluation | [`fit_thresholds`](src/novelty.py) | [`unknown_detection.auroc`](outputs/metrics.json) = **0.53125** · [Figure](outputs/figures/roc_novelty.png) |
 | Multimodal integration | Quality-weighted pooling, dropout, conflict handling and a soft prior | [`combine_modalities`](src/fusion.py) | [`multimodal_integration.fused_gain_over_best_single`](outputs/metrics.json) = **n/a** · [Figure](outputs/figures/ablation_bar.png) |
-| Noise resilience and uncertainty | Background scoring, media degradation and calibration | [`_degrade, _score_fold`](src/benchmark.py) | [`noise_and_uncertainty.ece`](outputs/metrics.json) = **0.26042446534898434** · [Figure](outputs/figures/reliability_diagram.png) |
-| Biological pattern clustering | Shared-modality geometry, optional SSL and artifact screening | [`discover`](src/cluster.py) | [`clustering_quality.without_ssl.ari`](outputs/metrics.json) = **-0.14107883817427386** · [Figure](outputs/figures/cluster_umap.png) |
+| Noise resilience and uncertainty | Background scoring, media degradation and calibration | [`_degrade, _score_fold`](src/benchmark.py) | [`noise_and_uncertainty.ece`](outputs/metrics.json) = **0.26145391457714184** · [Figure](outputs/figures/reliability_diagram.png) |
+| Biological pattern clustering | Shared-modality geometry, optional SSL and artifact screening | [`discover`](src/cluster.py) | [`clustering_quality.without_ssl.ari`](outputs/metrics.json) = **0.17932283683990524** · [Figure](outputs/figures/cluster_umap.png) |
 | Explainability and scientific reasoning | Numeric evidence pointers and a ranked, filtered queue | [`explain_all`](src/explain.py) | [`explainability.consistency_pass_rate`](outputs/metrics.json) = **1** · [Figure](outputs/figures/dashboard_static/investigation_queue.png) |
-| Overall functionality and innovation | Stage runner, cached encoders, reviewer UI and online class growth | [`run_pipeline`](src/pipeline.py) | [`system.test_events_scored`](outputs/metrics.json) = **23** · [Figure](outputs/figures/dashboard_static/cluster_umap.html) |
+| Overall functionality and innovation | Stage runner, cached encoders, reviewer UI and online class growth | [`run_pipeline`](src/pipeline.py) | [`system.test_events_scored`](outputs/metrics.json) = **32** · [Figure](outputs/figures/dashboard_static/cluster_umap.html) |
 <!-- review:rubric:end -->
 
 ## Problem-statement checklist
@@ -122,7 +122,7 @@ Human review → live copy → head and gate updates using cached features
 - **Online class growth.** A verified candidate can be named by a reviewer. Promotion keeps reviewed train and validation events disjoint, replays old classes, refits lightweight heads, and updates the gate using cached features. The adaptation demo evaluates old and new classes on reserved events. [Promotion](src/adapt.py) · [Adaptation demo](scripts/adaptation_demo.py)
 
 <!-- review:mechanisms:start -->
-Validation gates — [`unknown_detection.gate_comparison.adaptive_per_class.hidden_novel_recall`](outputs/metrics.json) = **0** against [`unknown_detection.gate_comparison.global_threshold.hidden_novel_recall`](outputs/metrics.json) = **0**. Quality weighting — [`multimodal_integration.ablations.fused_equal.top_1`](outputs/metrics.json) = **n/a** against [`multimodal_integration.ablations.fused_adaptive.top_1`](outputs/metrics.json) = **n/a**. Class growth — [`adaptation.forgetting_delta_points`](outputs/metrics.json) = **n/a** and [`adaptation.new_class_accuracy_after`](outputs/metrics.json) = **n/a**.
+Validation gates — [`unknown_detection.gate_comparison.adaptive_per_class.hidden_novel_recall`](outputs/metrics.json) = **0.05** against [`unknown_detection.gate_comparison.global_threshold.hidden_novel_recall`](outputs/metrics.json) = **0.05**. Quality weighting — [`multimodal_integration.ablations.fused_equal.top_1`](outputs/metrics.json) = **n/a** against [`multimodal_integration.ablations.fused_adaptive.top_1`](outputs/metrics.json) = **n/a**. Class growth — [`adaptation.forgetting_delta_points`](outputs/metrics.json) = **n/a** and [`adaptation.new_class_accuracy_after`](outputs/metrics.json) = **n/a**.
 <!-- review:mechanisms:end -->
 
 **Adaption Labs.** The pilot submits species questions and supplied seed answers, with visual descriptions and ecological fields separated by topic. A successful run supplies an export. The client validates the receipt, matches returned rows to seed questions, and requires HTTPS source links before the advice enters review. Machine-supplied habitat, season, range, activity and description claims stay unverified. The optional vision ablation compares the same test events with and without source-backed description blending. [Species seed](data/adaption/species_seed.csv) · [Provider stage](src/adaption_stage.py) · [Evidence projection](src/adaption_knowledge.py) · [Ablation](src/evaluate.py)
@@ -148,15 +148,17 @@ Ablation status **unmeasured**. Reason **no_matching_ablation**.
 | [ESC environmental audio](https://github.com/karolpiczak/ESC-50#license) | Allowlisted environmental background clips. The full collection uses Creative Commons Attribution–NonCommercial. The separately designated subset uses attribution-only terms. [Noise adapter](src/ingest/esc50.py) |
 | [ENA camera traps](https://lila.science/datasets/ena24detection) | Eastern North American wildlife images and explicit empty frames. Community Data License Agreement, permissive variant. [Image adapter](src/ingest/camera_trap.py) |
 
-The current [download report](data/raw/DOWNLOAD_REPORT.json) records the prepared sources and the BirdCLEF credential blocker. The saved real predictions preserve each source's labels and media independently. The separate demo mode supports flagged cross-source pairings and demo species mappings to exercise multimodal behavior. [Real ingest](src/ingest/build.py) · [Mapping](data/species_map.csv) · [Pairing code](src/ingest/pairing.py)
+The [review sample](data/review_sample.zip) includes per-record source and license references. Its bird recordings come from Wikimedia Commons, including Xeno-canto recordings where the individual file's license permits redistribution. The trained reviewer sample uses no Kaggle credentials. The separate demo mode supports flagged cross-source pairings. [License and attribution](../LICENSE) · [Real ingest](src/ingest/build.py) · [Pairing code](src/ingest/pairing.py)
 
 <!-- review:audit:start -->
-Fixture **no** · media rows **75** · duplicates removed **0** · corrupt files **0**. Missing-value fractions by column — altitude_m 1, habitat 1, label 0.10666666666666667, lat 1, lon 1, season 1, site_id 0.5466666666666666, timestamp 1. [Ingest audit](outputs/data_audit.json) · [Report snapshot](outputs/metrics.json)
+Fixture **no** · media rows **84** · duplicates removed **0** · corrupt files **0**. Missing-value fractions by column — altitude_m 1, habitat 1, label 0.09523809523809523, lat 1, lon 1, season 1, site_id 0.4880952380952381, timestamp 1. [Ingest audit](outputs/data_audit.json) · [Report snapshot](outputs/metrics.json)
 <!-- review:audit:end -->
 
 **New data.** Implement [DatasetAdapter.build_manifest](src/ingest/base.py) in the pre-registered [organizer adapter](src/ingest/organizer.py), then invoke the organizer dataset. For a different adapter name, register it in [the registry](src/ingest/__init__.py). The downstream contract remains [ManifestRow](src/schema.py).
 
 ## Experiments and results
+
+Known-species top-one accuracy measures the ranked candidates on labelled known test events. The four-state confusion matrix measures the final decisions, including abstentions and incorrect known labels on held-out species. [Evaluation](src/benchmark.py) · [Published metrics](outputs/metrics.json)
 
 The [grading report](outputs/metrics.md) compares repeated held-out species draws, validates split disjointness and keeps unsupported measurements null. The empirical ROC operating point and validation-fixed cutoff are separate entries. Dropout uses the same paired test roster. Cluster scores include missed hidden events as unassigned. [Benchmark implementation](src/benchmark.py)
 
@@ -179,20 +181,20 @@ The [grading report](outputs/metrics.md) compares repeated held-out species draw
 | audio only · top 5 | 1.0000 | n/a | 1 | 4 | test |
 | audio only · macro f1 | 0.7333 | n/a | 1 | 4 | test |
 | audio only · balanced accuracy | 0.7500 | n/a | 1 | 4 | test |
-| image only · top 1 | 0.5000 | n/a | 1 | 4 | test |
+| image only · top 1 | 0.7500 | n/a | 1 | 4 | test |
 | image only · top 5 | 1.0000 | n/a | 1 | 4 | test |
-| image only · macro f1 | 0.5000 | n/a | 1 | 4 | test |
-| image only · balanced accuracy | 0.5000 | n/a | 1 | 4 | test |
-| fused · top 1 | 0.6250 | n/a | 1 | 8 | test |
+| image only · macro f1 | 0.7333 | n/a | 1 | 4 | test |
+| image only · balanced accuracy | 0.7500 | n/a | 1 | 4 | test |
+| fused · top 1 | 0.7500 | n/a | 1 | 8 | test |
 | fused · top 5 | 1.0000 | n/a | 1 | 8 | test |
-| fused · macro f1 | 0.6167 | n/a | 1 | 8 | test |
-| fused · balanced accuracy | 0.6250 | n/a | 1 | 8 | test |
-| auroc | 0.5417 | n/a | 1 | 17 | test |
-| aupr | 0.6243 | n/a | 1 | 17 | test |
-| recall at 5pct fpr | 0.1111 | n/a | 1 | 9 | test |
+| fused · macro f1 | 0.7333 | n/a | 1 | 8 | test |
+| fused · balanced accuracy | 0.7500 | n/a | 1 | 8 | test |
+| auroc | 0.5312 | n/a | 1 | 24 | test |
+| aupr | 0.7218 | n/a | 1 | 24 | test |
+| recall at 5pct fpr | 0.0625 | n/a | 1 | 16 | test |
 | precision at 5pct fpr | 1.0000 | n/a | 1 | 1 | test |
-| gate comparison · adaptive per class · known wrongly novel rate | 0.2500 | n/a | 1 | 8 | test |
-| gate comparison · global threshold · known wrongly novel rate | 0.2500 | n/a | 1 | 8 | test |
+| gate comparison · adaptive per class · known wrongly novel rate | 0.3750 | n/a | 1 | 8 | test |
+| gate comparison · global threshold · known wrongly novel rate | 0.3750 | n/a | 1 | 8 | test |
 
 ### Modality dropout and conflict
 
@@ -207,26 +209,26 @@ The [grading report](outputs/metrics.md) compares repeated held-out species draw
 | dropout · drop image 30 · top 1 | n/a | n/a | 0 | 0 | test |
 | dropout · drop image 50 · top 1 | n/a | n/a | 0 | 0 | test |
 | fused gain over best single | n/a | n/a | 0 | 0 | test |
-| conflicts · count | 0.0000 | n/a | 1 | 23 | test |
+| conflicts · count | 0.0000 | n/a | 1 | 32 | test |
 | conflicts · resolved correctly | 0.0000 | n/a | 1 | 0 | test |
 
 ### Noise robustness and calibration
 
 | Metric | Value | SD | Draws | Samples | Split |
 | --- | ---: | ---: | ---: | ---: | --- |
-| biological vs noise · noise · f1 | 0.8000 | n/a | 1 | 4 | test |
-| biological vs noise · biological · f1 | 0.9444 | n/a | 1 | 19 | test |
-| ece | 0.2604 | n/a | 1 | 8 | test |
-| confidence error auroc | 1.0000 | n/a | 1 | 4 | test |
+| biological vs noise · noise · f1 | 0.6667 | n/a | 1 | 4 | test |
+| biological vs noise · biological · f1 | 0.9231 | n/a | 1 | 28 | test |
+| ece | 0.2615 | n/a | 1 | 8 | test |
+| confidence error auroc | n/a | n/a | 0 | 2 | test |
 | degradation · audio snr · clean · top 1 | 0.7500 | n/a | 1 | 4 | test |
-| degradation · audio snr · 20 · top 1 | 0.5000 | n/a | 1 | 4 | test |
-| degradation · audio snr · 10 · top 1 | 0.2500 | n/a | 1 | 4 | test |
-| degradation · audio snr · 5 · top 1 | 0.2500 | n/a | 1 | 4 | test |
-| degradation · image blur · clean · top 1 | 0.5000 | n/a | 1 | 4 | test |
+| degradation · audio snr · 20 · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| degradation · audio snr · 10 · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| degradation · audio snr · 5 · top 1 | 0.7500 | n/a | 1 | 4 | test |
+| degradation · image blur · clean · top 1 | 0.7500 | n/a | 1 | 4 | test |
 | degradation · image blur · 1 · top 1 | 0.7500 | n/a | 1 | 4 | test |
 | degradation · image blur · 2 · top 1 | 0.7500 | n/a | 1 | 4 | test |
 | degradation · image blur · 3 · top 1 | 0.5000 | n/a | 1 | 4 | test |
-| degradation · image occlusion · clean · top 1 | 0.5000 | n/a | 1 | 4 | test |
+| degradation · image occlusion · clean · top 1 | 0.7500 | n/a | 1 | 4 | test |
 | degradation · image occlusion · 1 · top 1 | 0.7500 | n/a | 1 | 4 | test |
 | degradation · image occlusion · 2 · top 1 | 0.7500 | n/a | 1 | 4 | test |
 | degradation · image occlusion · 3 · top 1 | 0.5000 | n/a | 1 | 4 | test |
@@ -235,20 +237,20 @@ The [grading report](outputs/metrics.md) compares repeated held-out species draw
 
 | Metric | Value | SD | Draws | Samples | Split |
 | --- | ---: | ---: | ---: | ---: | --- |
-| without ssl · silhouette | 0.0078 | n/a | 1 | 29 | discovery |
-| without ssl · ari | -0.1411 | n/a | 1 | 11 | discovery |
-| without ssl · nmi | 0.1229 | n/a | 1 | 11 | discovery |
-| without ssl · purity | 0.1818 | n/a | 1 | 11 | discovery |
-| without ssl · heldout cluster count | 1.0000 | n/a | 1 | 11 | discovery |
-| without ssl · heldout species count | 2.0000 | n/a | 1 | 11 | discovery |
-| without ssl · environmental artifact fraction | 1.0000 | n/a | 1 | 3 | discovery |
-| with ssl · silhouette | -0.0091 | n/a | 1 | 29 | discovery |
-| with ssl · ari | -0.1411 | n/a | 1 | 11 | discovery |
-| with ssl · nmi | 0.1229 | n/a | 1 | 11 | discovery |
-| with ssl · purity | 0.1818 | n/a | 1 | 11 | discovery |
-| with ssl · heldout cluster count | 1.0000 | n/a | 1 | 11 | discovery |
-| with ssl · heldout species count | 2.0000 | n/a | 1 | 11 | discovery |
-| with ssl · environmental artifact fraction | 1.0000 | n/a | 1 | 2 | discovery |
+| without ssl · silhouette | 0.0400 | n/a | 1 | 35 | discovery |
+| without ssl · ari | 0.1793 | n/a | 1 | 20 | discovery |
+| without ssl · nmi | 0.2441 | n/a | 1 | 20 | discovery |
+| without ssl · purity | 0.1500 | n/a | 1 | 20 | discovery |
+| without ssl · heldout cluster count | 2.0000 | n/a | 1 | 20 | discovery |
+| without ssl · heldout species count | 2.0000 | n/a | 1 | 20 | discovery |
+| without ssl · environmental artifact fraction | 0.7500 | n/a | 1 | 4 | discovery |
+| with ssl · silhouette | 0.0956 | n/a | 1 | 35 | discovery |
+| with ssl · ari | 0.1793 | n/a | 1 | 20 | discovery |
+| with ssl · nmi | 0.2441 | n/a | 1 | 20 | discovery |
+| with ssl · purity | 0.1500 | n/a | 1 | 20 | discovery |
+| with ssl · heldout cluster count | 2.0000 | n/a | 1 | 20 | discovery |
+| with ssl · heldout species count | 2.0000 | n/a | 1 | 20 | discovery |
+| with ssl · environmental artifact fraction | 0.6000 | n/a | 1 | 5 | discovery |
 | injected artifact caught | pass | n/a | 1 | 5 | synthetic_control |
 | forgetting delta points | n/a | n/a | 0 | 0 | test |
 | new class accuracy before | n/a | n/a | 0 | 0 | test |
@@ -268,13 +270,13 @@ These generated figures may contain unavailable-data panels. [Confusion matrices
 <!-- review:examples:start -->
 Saved prediction records from [predictions.json](outputs/predictions.json), linked through the [report snapshot](outputs/metrics.json).
 
-> **Known · nacti-92c7257bb25d121170d4** — Known species cervus elaphus at 0.95 confidence. Image alone contributed at weight 1.00 (animal probability 0.70, 4 of 4 scored tiles support cervus elaphus, blur score 0.21, occlusion 0.38). Image novelty 0.25 was below the 0.57 threshold for cervus elaphus.
+> **Known · nacti-9948950a1910c88bb3f5** — Known species cervus elaphus at 0.99 confidence. Image alone contributed at weight 1.00 (animal probability 0.61, 4 of 4 scored tiles support cervus elaphus, blur score 0.14, occlusion 0.56). Image novelty 0.30 was below the 0.45 threshold for cervus elaphus.
 
-> **Novel · wikimedia-commons-1b363b4b4bd1ce789161** — Possible novel observation with no known species assigned at 0.73 confidence (fused novelty 0.37). Audio alone contributed at weight 1.00. Audio novelty 0.37 was above the 0.29 threshold for turdus merula (high novelty), with kNN distance 1.01. The observation was assigned to cluster 0 with 21 observations, flagged as an environmental artifact.
+> **Novel · wikimedia-commons-28f328f8e6448aad6af5** — Possible novel observation with no known species assigned at 0.80 confidence (fused novelty 0.34). Audio alone contributed at weight 1.00. Audio novelty 0.34 was above the 0.33 threshold for turdus merula (high novelty), with kNN distance 0.99. The observation was assigned to cluster 0 with 21 observations and it was queued for investigation.
 
 > **Noise · esc50-1bdc472162f39078f847** — Noise with no known species assigned at 1.00 confidence. Audio alone contributed at weight 1.00.
 
-> **Ambiguous · wikimedia-commons-c11bc16d3ab361252a96** — Ambiguous observation with no known species assigned at 0.53 confidence. Audio alone contributed at weight 1.00. Audio novelty 0.27 was below the 0.29 threshold for parus major (borderline), with kNN distance 1.01. The observation was assigned to cluster 0 with 21 observations, flagged as an environmental artifact.
+> **Ambiguous · wikimedia-commons-1b363b4b4bd1ce789161** — Ambiguous observation with no known species assigned at 0.85 confidence. Audio alone contributed at weight 1.00. Audio novelty 0.30 was below the 0.33 threshold for turdus merula (borderline), with kNN distance 1.02. The observation was assigned to cluster 0 with 21 observations.
 <!-- review:examples:end -->
 
 <!-- review:priority:start -->
@@ -295,7 +297,7 @@ Cluster support uses a normalized log-size term. Recurrence uses distinct sites 
 ## Reproducibility
 
 <!-- review:versions:start -->
-Seed **42** · Python **3.14.7**. numpy `2.4.6` · scikit-learn `1.9.1` · torch `2.13.0` · streamlit `1.57.0` · librosa `0.11.0` · open-clip-torch `2.31.0`. [Recorded environment](outputs/metrics.json)
+Seed **42** · Python **3.11.16**. numpy `1.26.4` · scikit-learn `1.6.1` · torch `2.8.0` · streamlit `1.45.1` · librosa `0.11.0` · open-clip-torch `2.31.0` · adaption `0.21.0`. [Recorded environment](outputs/metrics.json)
 <!-- review:versions:end -->
 
 The versions above describe the report host. Use [config.yaml](config.yaml) and the install pins in [requirements.txt](requirements.txt). The evaluator refits the holdout experiment independently when it has scoreable caches. [Runner](src/benchmark.py) · [Model configuration](src/config.py)
@@ -317,6 +319,7 @@ The versions above describe the report host. Use [config.yaml](config.yaml) and 
 | [outputs/](outputs/) | Predictions, clusters, audit, figures and grading report |
 | [dashboard/](dashboard/) and [scripts/](scripts/) | Review UI, experiments and export utilities |
 | [Reviewer notes](docs/reviewer-notes.md) | Setup options, artifacts and attribution |
+| [Demo walkthrough](docs/DEMO.md) | Live reviewer walkthrough and current evidence limits |
 
 Team attribution from repository history — **Saad** and **samii**. [Reviewer notes](docs/reviewer-notes.md)
 
@@ -325,11 +328,11 @@ Team attribution from repository history — **Saad** and **samii**. [Reviewer n
 <!-- review:reviewer-budget:start -->
 > Target on prepared real-data caches **10 minutes**. Current grading status **measured**. [Grading report](outputs/metrics.json)
 >
-> From the Biodiscover project directory, with dependencies and real feature caches prepared, run in order. Select the local real-data profile described in Quick start.
+> From the Biodiscover project directory, install requirements.txt in a fresh Python environment and run in order. The first command downloads public model weights when the local cache is empty.
 >
 > ~~~bash
-> python -m src.ingest.build --dataset real
-> python evaluate.py --fast
+> python scripts/prepare_review.py
+> python dashboard/app.py --self-test
 > python scripts/render_readme_tables.py
 > ~~~
 <!-- review:reviewer-budget:end -->

@@ -71,6 +71,12 @@ def test_disagreements_use_margin_penalty_and_preserve_separate_subjects(config)
     assert independent.conflict_details.resolution == "separate_subjects"
 
 
+def test_gate_acceptance_alone_does_not_force_a_low_posterior_species(config) -> None:
+    signals = {"image": ModalitySignal({"fox": 0.59, "deer": 0.41}, 0.1, State.KNOWN)}
+    result = event_prediction("e", event(config, signals, quality()), Reliability({}), EcologyPrior(config, {}), config)
+    assert result.state == State.AMBIGUOUS and result.species is None
+
+
 def test_log_pool_and_reliability_veto(config) -> None:
     signals = {"audio": ModalitySignal({"fox": 0.81, "deer": 0.19}, .1),
                "image": ModalitySignal({"fox": 0.64, "deer": 0.36}, .9, State.NOVEL)}

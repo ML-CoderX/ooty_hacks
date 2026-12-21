@@ -659,9 +659,12 @@ def main(*, default_outputs: Path | None = None) -> None:
         if args.no_adaption:
             config = config.model_copy(update={"adaption": config.adaption.model_copy(update={"enabled": False})})
         try:
-            run_grading(config, inputs=inputs, fast=args.fast, stub=args.stub, validate_existing=True)
+            report = run_grading(config, inputs=inputs, fast=args.fast, stub=args.stub, validate_existing=True)
         except (ValueError, OSError) as exc:
             parser.exit(1, f"{exc}\n")
+        status = report["system"]["status"]
+        if not args.stub and status in {"missing_manifest", "missing_embeddings", "missing_labeled_test_events"}:
+            parser.exit(1, f"Evaluation could not score observations ({status}). Run scripts/prepare_review.py.\n")
         return
     if args.fixture_scores and not args.fusion:
         parser.error("--fixture-scores requires --fusion")

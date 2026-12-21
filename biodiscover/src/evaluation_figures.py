@@ -308,13 +308,22 @@ def publish(report: dict, plots: list[dict], outputs: Path, evaluation_time: flo
         fingerprint = report["system"]["score_fingerprint"]
         runtime_path = outputs / ".evaluation_runtime.json"
         timings = json.loads(runtime_path.read_text(encoding="utf-8")) if runtime_path.is_file() else {}
-        if fingerprint not in timings:
-            timings[fingerprint] = round(evaluation_time + perf_counter() - start, 6)
-            save_json(runtime_path, timings)
-        metric = report["system"]["wall_clock_seconds_per_stage"]["evaluate"]
-        seconds = timings[fingerprint]
-        metric.update(value=seconds, mean=seconds, n_samples=1, n=1)
-        report["system"]["evaluation_runtime_basis"] = "First scoring and figure-rendering run for this score fingerprint"
+        metrics = report["system"]["wall_clock_seconds_per_stage"]
+        elapsed = round(evaluation_time + perf_counter() - start, 6)
+        saved = timings.get(fingerprint)
+        if not isinstance(saved, dict):
+            first = {name: metric["value"] for name, metric in metrics.items()}
+            first["evaluate"] = saved if isinstance(saved, (int, float)) else elapsed
+        else:
+            first = saved["first"]
+        latest = {name: metric["value"] for name, metric in metrics.items()}
+        latest["evaluate"] = elapsed
+        timings[fingerprint] = {"first": first, "latest": latest}
+        save_json(runtime_path, timings)
+        for name, metric in metrics.items():
+            seconds = first.get(name)
+            metric.update(value=seconds, mean=seconds, n_samples=int(seconds is not None), n=int(seconds is not None))
+        report["system"]["evaluation_runtime_basis"] = "First recorded stage timings for this score fingerprint"
     atomic_write(outputs / "metrics.md", lambda temporary: temporary.write_text(metrics_markdown(report), encoding="utf-8"))
     save_json(outputs / "metrics.json", report)
     validate_report(outputs)

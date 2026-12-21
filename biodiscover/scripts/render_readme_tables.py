@@ -173,9 +173,6 @@ def blocks(report: dict, markdown: str) -> dict[str, str]:
     system = report["system"]
     runtime = data.get("environment", {})
     audit = data.get("audit", {})
-    real_snapshot = audit.get("dataset") == "real"
-    ingest = "--dataset real" if real_snapshot else "--dataset demo --require-real"
-    render = "" if real_snapshot else " --require-measured"
     examples = data.get("examples", {})
     weights = data.get("priority_weights", {})
     results = " · ".join(f"{name} **{metric(report, key)}**" for name, key in HEADLINES)
@@ -232,10 +229,10 @@ def blocks(report: dict, markdown: str) -> dict[str, str]:
         "reviewer-budget": "\n".join((
             f"> Target on prepared real-data caches **{shown(data.get('reviewer_target_minutes'))} minutes**. "
             f"Current grading status **{shown(system['status'])}**. [Grading report](outputs/metrics.json)",
-            ">", "> From the Biodiscover project directory, with dependencies and real feature caches prepared, run in order."
-            + (" Select the local real-data profile described in Quick start." if real_snapshot else ""),
-            ">", "> ~~~bash", f"> python -m src.ingest.build {ingest}", "> python evaluate.py --fast",
-            f"> python scripts/render_readme_tables.py{render}", "> ~~~",
+            ">", "> From the Biodiscover project directory, install requirements.txt in a fresh Python environment and run in order."
+            " The first command downloads public model weights when the local cache is empty.",
+            ">", "> ~~~bash", "> python scripts/prepare_review.py", "> python dashboard/app.py --self-test",
+            "> python scripts/render_readme_tables.py", "> ~~~",
         )),
         "entry-dir": "",
     }
@@ -278,7 +275,8 @@ def origins(report: dict) -> dict:
     def visit(value, name=""):
         if isinstance(value, dict):
             for key, child in value.items():
-                visit(child, f"{name}.{key}".strip("."))
+                if key != "timestamp":
+                    visit(child, f"{name}.{key}".strip("."))
         elif isinstance(value, list):
             for i, child in enumerate(value):
                 visit(child, f"{name}[{i}]")

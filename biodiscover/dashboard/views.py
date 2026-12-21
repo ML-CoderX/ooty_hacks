@@ -16,9 +16,9 @@ from .media_views import audio_player, number, show_thumb
 from .review import apply_review
 
 METRICS = (
-    ("Known accuracy", ("known_species_recognition", "fused", "top_1"), "accuracy"),
+    ("Known top-1 accuracy", ("known_species_recognition", "fused", "top_1"), "accuracy"),
     ("Novelty AUROC", ("unknown_detection", "auroc"), "novelty_auroc"),
-    ("Recall at 5% FPR", ("unknown_detection", "recall_at_5pct_fpr"), "recall_at_5pct_fpr"),
+    ("Novelty recall", ("unknown_detection", "recall_at_5pct_fpr"), "recall_at_5pct_fpr"),
     ("Fused gain", ("multimodal_integration", "fused_gain_over_best_single"), "fused_gain"),
     ("Cluster ARI", ("clustering_quality", "without_ssl", "ari"), "cluster_ari"),
 )
@@ -57,10 +57,13 @@ def overview(view: View) -> None:
     else:
         st.info("No known species match the filters.")
     st.subheader("Headline evaluation")
-    st.caption("Run-wide published metrics")
+    st.caption("Run-wide metrics. Top-1 scores the ranked species candidates. The observation counts show the final decisions.")
     metrics = view.data.artifacts.get("metrics")
     if isinstance(metrics, dict):
+        fpr = _metric(metrics, ("system", "readme_evidence", "evaluation_protocol", "fpr_percent"), "fpr_percent")
         for column, (label, keys, fallback) in zip(st.columns(5), METRICS):
+            if fallback == "recall_at_5pct_fpr" and isinstance(fpr, (int, float)):
+                label = f"Recall at {fpr:g}% FPR"
             column.metric(label, number(_metric(metrics, keys, fallback)))
     else:
         st.info(view.data.errors.get("metrics", missing_message("metrics")))

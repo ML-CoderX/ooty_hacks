@@ -10,7 +10,7 @@ import streamlit as st
 from PIL import Image
 
 from .data import View, file_version
-from .media import PREVIEW_SECONDS, annotated_frame, audio_segments, segment_kind, spectrogram, thumbnail
+from .media import annotated_frame, audio_segments, segment_kind, spectrogram, thumbnail
 
 PAGE_SIZE = 24
 BADGE_COLORS = {"known": "green", "novel": "violet", "noise": "gray", "ambiguous": "orange"}
@@ -76,7 +76,7 @@ def acoustic_signals(view: View) -> None:
     st.subheader("Mel-spectrogram")
     try:
         st.plotly_chart(spectrogram(path, segments), use_container_width=True, key="recording_mel")
-        st.caption(f"First {PREVIEW_SECONDS} seconds at most. Overlays use the saved recording evidence.")
+        st.caption("Recording preview with saved evidence overlays.")
     except MEDIA_ERRORS as exc:
         st.info(f"Spectrogram unavailable for {path.name} ({exc}). Check the recording and install requirements.txt.")
     audio_player(path)

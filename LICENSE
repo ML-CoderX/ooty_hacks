@@ -1,0 +1,26 @@
+Biodiscover software and third-party materials
+
+No software redistribution license has been designated by the contributors.
+The sample datasets and model checkpoints have their own terms.
+
+- BirdCLEF 2024: access and use are governed by the competition rules and
+  the individual recordings' terms. The reviewer sample does not redistribute
+  the competition bundle.
+  https://www.kaggle.com/competitions/birdclef-2024/rules
+- Wikimedia Commons and Xeno-canto bird recordings: the source, author and
+  applicable license for each file are in raw/audio_index/labels.csv inside
+  biodiscover/data/review_sample.zip. Sample copies are mono excerpts converted
+  to WAV. Observe the attribution and share-alike terms where applicable.
+- North American Camera Trap Images (NACTI), via LILA BC: Community Data License
+  Agreement, Permissive 1.0. Cite Tabak et al., Methods in Ecology and Evolution,
+  “Machine learning to classify animal species in camera trap images:
+  Applications in ecology.” The resized sample's source is recorded per image.
+  https://lila.science/datasets/nacti
+  https://cdla.dev/permissive-1-0/
+- ESC-50, by Karol J. Piczak: CC BY-NC 3.0 for the full collection. The sample
+  index retains the original Freesound source clip identifiers.
+  https://github.com/karolpiczak/ESC-50#license
+  https://creativecommons.org/licenses/by-nc/3.0/
+- Downloaded model weights are subject to their publishers' terms.
+  https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593
+  https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K

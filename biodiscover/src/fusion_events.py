@@ -76,7 +76,7 @@ def event_prediction(event_id: str, event: Event, reliability: Reliability, prio
     context = event_context(event.rows)
     final, scores = prior.posterior(fused.probabilities, context)
     fused_top, final_top = ranked(fused.probabilities), ranked(final)
-    state, species, reason = _decision(event.signals, fused, final_top[0].species if final_top else None, config)
+    state, species, reason = _decision(event.signals, fused, final, config)
     used = fused.modalities
     weights = fused.weights
     if state == State.NOISE:
@@ -136,9 +136,9 @@ def _weight_drivers(quality, weights, used, reliability: Reliability, config: Pr
     return drivers
 
 
-def _decision(signals: Mapping[Modality, ModalitySignal], fused: Fused, final_label: str | None, config: ProjectConfig
+def _decision(signals: Mapping[Modality, ModalitySignal], fused: Fused, final: Mapping[str, float], config: ProjectConfig
               ) -> tuple[State, str | None, str]:
-    if final_label is None:
+    if not final:
         if signals and all(signal.state == State.NOISE for signal in signals.values()):
             return State.NOISE, None, "Available media were flagged as noise."
         return State.AMBIGUOUS, None, "No usable species scores."
@@ -151,11 +151,13 @@ def _decision(signals: Mapping[Modality, ModalitySignal], fused: Fused, final_la
         return State.NOVEL, None, "A reliable modality exceeded its calibrated novelty threshold."
     if novel:
         return State.AMBIGUOUS, None, "A lower-reliability modality raised a novelty concern."
-    winner = ranked(fused.probabilities, 1)[0].species if fused.conflict else final_label
+    winner = ranked(fused.probabilities if fused.conflict else final, 1)[0].species
     supported = {ranked(signals[name].probabilities, 1)[0].species for name in fused.modalities
                  if signals[name].state == State.KNOWN}
     if winner not in supported:
         return State.AMBIGUOUS, None, "The proposed species lacked a known decision from either open-set gate."
+    if final[winner] < config.thresholds.known_probability:
+        return State.AMBIGUOUS, None, "The species posterior is below the configured acceptance minimum."
     reason = ("Kept the pooled winner with a confidence penalty." if fused.conflict else
               "Known species supported by the open-set gate and adaptive fusion.")
     return State.KNOWN, winner, reason

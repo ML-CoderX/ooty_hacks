@@ -25,7 +25,8 @@ from .adaption_knowledge import trusted_export_facts
 from .config import ROOT, ProjectConfig, get_config
 from .logging_utils import configure_logging, get_logger
 from .schema import ImageBox, ManifestRow, atomic_write, is_noise_label, save_json, validate_manifest
-from .vision_signal import TILE_BOXES, blur_score, degrade_image, image_views, load_image, pixel_quality
+from .vision_signal import TILE_BOXES, blur_score, image_views, load_image, pixel_quality
+from .vision_signal import degrade_image as degrade_image
 
 LOG = get_logger(__name__)
 ARCH, WEIGHTS = "ViT-B-32", "laion2b_s34b_b79k"

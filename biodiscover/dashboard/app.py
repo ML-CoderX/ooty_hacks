@@ -115,7 +115,10 @@ def self_test(root: Path) -> None:
                 figure.verify()
     samples = apply_filters(data)
     for modality in MODALITIES:
-        for row in samples.rows(modality).to_dict("records"):
+        rows = samples.rows(modality)
+        if rows.empty:
+            continue
+        for row in rows.to_dict("records"):
             path = data.media_path(row)
             if not path.is_file():
                 continue
@@ -125,6 +128,8 @@ def self_test(root: Path) -> None:
             except (OSError, ValueError, RuntimeError, Image.DecompressionBombError):
                 continue
             break
+        else:
+            raise ValueError(f"No {modality} files in the manifest could be opened for a preview.")
     print(f"Dashboard self-test passed for {len(data.predictions)} events and {len(data.artifacts)} loaded artifacts.")
 
 

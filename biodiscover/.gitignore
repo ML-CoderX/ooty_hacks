@@ -5,9 +5,11 @@
 !/data/label_synonyms.csv
 !/data/habitat_table.csv
 !/data/adaption/
+!/data/review_sample.zip
 /cache/adaption/
 /cache/quality/
 /cache/models/
+/cache/matplotlib/
 /cache/embeddings/*
 !/cache/embeddings/.gitkeep
 /cache/heads/*
@@ -20,3 +22,6 @@
 __pycache__/
 .pytest_cache/
 .env
+.env.*
+!.env.example
+kaggle.json
